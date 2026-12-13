@@ -1,0 +1,101 @@
+# Droid Repo (POC)
+
+![Drive, Sounds, Lights and Setup screens](docs/screens.png)
+
+An Android controller for Galaxy's Edge Droid Depot droids, built on community reverse engineering. Kotlin + Jetpack Compose, minSdk 31, no network access, no accounts.
+
+## What it does
+
+- **Drive**: two touch sticks (arcade: drive + dome, or tank: one wheel per stick), a big stop button, max-speed limit, motor ramp, plus gamepad support.
+- **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track.
+- **Lights**: R-unit head and accessory LEDs on and off, or handed back to the droid's own animation.
+- **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops) with presets, plus the droid's built-in park-reaction scripts.
+- **Beacons**: the phone broadcasts park location beacons or other-droid beacons, so the droid reacts the way it does in the park.
+- **Console**: send raw hex frames and see notifications (dome limit events, firmware info). This is how to probe unknown commands.
+
+## Install
+
+Grab the APK from the latest [release](../../releases) or the build artifacts on the Actions tab.
+
+## Building and signing
+
+`./gradlew assembleRelease` works with JDK 17+ and the Android SDK. Locally it signs with your debug key. CI signs with the release key when these repository secrets are set:
+
+| Secret | Value |
+|---|---|
+| `KEYSTORE_BASE64` | the release keystore, base64-encoded |
+| `KEYSTORE_PASSWORD` | keystore password |
+| `KEY_ALIAS` | `droidrepo` |
+| `KEY_PASSWORD` | key password |
+
+Pushing a `v*` tag builds, signs and attaches the APK to a GitHub release.
+
+## Using it
+
+Turn the droid on and its remote **off**. A droid connected to anything else stops advertising.
+
+## Protocol summary
+
+Service `09b600a0-3e42-41fc-b474-e9c0c8f0c801`, command characteristic `…b1` (write), notify `…b0`.
+
+Frame: `[0x20 | (len-1)] [0x42 multipurpose / 0x00 otherwise] [cmd] [0x40 | payload len] payload`
+
+| What | Bytes |
+|---|---|
+| Login (send twice on connect) | `22 20 01` |
+| Motor | `29 00 05 46 [dir<<4 \| motor] [speed] [ramp ms BE16] [delay BE16]`, dir 0 fwd / 8 back, motor 0 L / 1 R / 2 head |
+| Dome rotate (R) | `2b 42 0f 48 44 02 [00 left / ff right] [speed] [ramp BE16] 00 00` |
+| Dome center | `27 42 0f 44 44 01 [speed] [offset]` |
+| Audio op | `27 42 0f 44 44 00 [op] [arg]`: 0x1F select group, 0x18 play track, 0x10 random from group, 0x0E volume (0–31), 0x48/0x49 LED on/off, 0x4A/0x4B LED manual/auto |
+| Next track | `26 42 0f 43 44 00 1c` |
+| Script | `25 00 0c 42 [id] 02`. **13 is a full-throttle motor test and is blocked.** |
+| Heartbeat | `23 00 0e 40` (sent after 8 s idle) |
+
+Motor quirk (from pyDroidDepot, seen on a real R2): a zero only stops a motor running in the direction it was sent with. The app sends a zero in the old direction before reversing or stopping.
+
+Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12] [0x80+|dBm|] 01`, droid `03 04 44 [01|0x80 paired] [0x80+aff*2] [personality]`.
+
+## How sure each part is
+
+Unit tests check every frame byte-for-byte against the reference implementations (22 tests). Nothing has been run against a droid yet. These parts are the least certain:
+
+- **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
+- **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, flip *Settings → Dome via motor channel 2*.
+- **Beacon reactions while connected.** Logging in turns off the droid's own advertising. Whether it still reacts to beacons while connected is unknown, so test beacons with the app disconnected.
+- **Wheel direction.** If arcade turning is mirrored, flip *Swap left/right wheels*.
+
+## Stick tuning
+
+In Setup:
+
+- **Deadzone (0–30%):** stick travel ignored around centre. The dashed ring on each dial shows it.
+- **Response:** linear, or curved for finer control just above start power.
+- **Start power:** the minimum that actually turns each motor, set by calibration.
+- **Top speed:** the maximum.
+- **Drive ramp and dome ramp:** the motor ramp sent with each command, set separately.
+
+## Motor start power
+
+The droid's motors stall (they hum without turning) below a minimum speed value. The sticks map any movement past the deadzone onto start power → top speed, so there's no dead stretch at the bottom of the stick. To measure start power, open Settings and hold a calibrate button: the speed rises slowly, and letting go when the motor turns saves the value. Routine speeds below start power are raised to it.
+
+## LEDs
+
+Accessory LEDs (mask 8/16) are in the accessory port and need a blaster or thruster plugged in. The LED masks come from pyDroidDepot alone. The Lights tab has probe buttons for the unmapped bits 32/64/128.
+
+## Gamepad
+
+Left stick drives (arcade). Right stick X turns the dome. In tank mode the sticks are wheels and the triggers turn the dome. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume, Start runs the routine, Select stops it.
+
+## Next steps
+
+1. Capture the official app's traffic (Bluetooth HCI snoop log, on any older phone that can still install it) to confirm the motor and dome frames and to decode `FLASH_PAIRING_LED` and the script-writing commands (cmd 0x06 / 0x0D).
+2. Upload custom scripts to the droid (script slots above 13), so routines can run without the phone.
+3. Pull per-personality track counts into the Sound tab.
+
+## Look
+
+Black Spire Outpost workshop: stamped chamfered plates, a dusk-stone palette with ochre for controls, verdigris for live state and oxide red only for Stop. Type is Big Shoulders Stencil (headings) and Archivo Narrow (text), both under the SIL Open Font License; the licenses are in `licenses/`.
+
+## Credits
+
+Protocol knowledge comes from [pyDroidDepot](https://github.com/Graimalkin/pyDroidDepot) (MIT), [Droid-Toolbox](https://github.com/ruthsarian/Droid-Toolbox) (MIT) and [baptistelaget's WebBluetooth write-up](https://medium.com/@baptistelaget/controlling-disneys-droids-from-droid-depots-with-webbluetooth-febbabe50587). Not affiliated with Disney or Lucasfilm.
