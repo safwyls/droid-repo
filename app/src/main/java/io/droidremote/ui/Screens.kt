@@ -172,6 +172,7 @@ private fun TopBar(vm: DroidViewModel, onConnect: () -> Unit) {
                     color = if (state == LinkState.READY) Batuu.Verdigris else Batuu.Ochre,
                     size = 8.dp,
                 )
+                Spacer(Modifier.width(7.dp))
                 Text(
                     when (state) {
                         LinkState.DISCONNECTED -> roster.active?.let { "${it.name}, not connected" } ?: "No droid claimed yet"
@@ -196,21 +197,19 @@ private fun TopBar(vm: DroidViewModel, onConnect: () -> Unit) {
 @Composable
 private fun TabRail(selected: Int, onSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         TABS.forEachIndexed { i, t ->
             val on = i == selected
-            Box(
-                Modifier
-                    .heightIn(min = 44.dp)
-                    .then(if (on) Modifier.plate(Batuu.Ochre, 6.dp) else Modifier)
-                    .clickable(role = Role.Tab) { onSelect(i) }
-                    .semantics { stateDescription = if (on) "selected" else "" }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
+            KeyCap(
+                { onSelect(i) },
+                Modifier.semantics { stateDescription = if (on) "selected" else "" },
+                tone = if (on) Tone.Bone else Tone.Metal, latched = on, role = Role.Tab,
+                contentAlignment = Alignment.Center, minHeight = 40.dp,
+                padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Text(t, style = MaterialTheme.typography.titleMedium, color = if (on) Batuu.Soot else Batuu.Dust)
+                Text(t, style = MaterialTheme.typography.titleMedium, color = if (on) Tone.Bone.text else Batuu.Dust)
             }
         }
     }
@@ -233,7 +232,7 @@ private fun DroidsTab(vm: DroidViewModel, permissionsOk: Boolean, requestPermiss
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
-            PlateButton("Claim a droid", claim, Modifier.fillMaxWidth(), tone = Tone.Ochre, style = MaterialTheme.typography.titleMedium)
+            PlateButton("Claim a droid", claim, Modifier.fillMaxWidth(), tone = Tone.Ochre, style = MaterialTheme.typography.titleLarge, center = true)
             if (roster.droids.isEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Hint("No droids yet. Claim one to start driving: the scanner finds it, you fit a restraining bolt, and it joins your lot.")
@@ -261,7 +260,7 @@ private fun DroidsTab(vm: DroidViewModel, permissionsOk: Boolean, requestPermiss
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Lamp(connected || linking || inRange, if (connected) Batuu.Verdigris else Batuu.Ochre, 7.dp)
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.name, style = MaterialTheme.typography.titleLarge, color = Batuu.Canvas)
                         val kind = listOfNotNull(
@@ -424,11 +423,11 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, tank: Boolean)
             vm.updateSettings { it.copy(maxPower = v) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlateButton("Center dome", { vm.centerDome() }, tone = Tone.Ochre)
-            PlateButton("Chatter", { vm.playRandom(1) })
-            PlateButton("Happy", { vm.playRandom(2) })
-            PlateButton("Scared", { vm.playRandom(7) })
-            PlateButton("Alert", { vm.playRandom(5) })
+            PlateButton("Center dome", { vm.centerDome() })
+            PlateButton("Chatter", { vm.playRandom(1) }, tone = Tone.Bone)
+            PlateButton("Happy", { vm.playRandom(2) }, tone = Tone.Bone)
+            PlateButton("Scared", { vm.playRandom(7) }, tone = Tone.Bone)
+            PlateButton("Alert", { vm.playRandom(5) }, tone = Tone.Bone)
         }
         Spacer(Modifier.height(10.dp))
         Selector(
@@ -449,7 +448,7 @@ private fun SoundTab(vm: DroidViewModel) {
                 "Volume", volume.toFloat(), 0f..31f, "$volume", steps = 30,
                 hint = "The droid can't report its volume, so this shows the last value you set.",
             ) { vm.setVolume(it.roundToInt()) }
-            PlateButton("Next track in the last group played", { vm.cycleTrack() }, Modifier.fillMaxWidth())
+            PlateButton("Next track in the last group played", { vm.cycleTrack() }, Modifier.fillMaxWidth(), center = true)
             Spacer(Modifier.height(8.dp))
         }
         items(AUDIO_GROUPS) { (group, label) ->
@@ -464,7 +463,7 @@ private fun SoundTab(vm: DroidViewModel) {
                     (1..6).forEach { t ->
                         PlateButton(
                             "$t", { vm.playTrack(group, t) }, Modifier.weight(1f),
-                            cut = 5.dp, padding = PaddingValues(vertical = 8.dp),
+                            tone = Tone.Bone, center = true, padding = PaddingValues(vertical = 8.dp),
                         )
                     }
                 }
@@ -512,16 +511,15 @@ private fun LightsTab(vm: DroidViewModel) {
 
 @Composable
 private fun LampToggle(label: String, lit: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(
-        modifier
-            .plate(if (lit) Batuu.PanelHi else Batuu.Panel, 8.dp)
-            .clickable(role = Role.Switch, onClick = onClick)
-            .semantics { stateDescription = if (lit) "on" else "off" }
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    KeyCap(
+        onClick, modifier.semantics { stateDescription = if (lit) "on" else "off" },
+        tone = Tone.Metal, latched = lit, role = Role.Switch, contentAlignment = Alignment.Center,
+        padding = PaddingValues(vertical = 8.dp), minHeight = 64.dp,
     ) {
-        Lamp(lit, Batuu.Ochre, 11.dp)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = if (lit) Batuu.Canvas else Batuu.Dust)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Lamp(lit, Batuu.Ochre, 10.dp)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = if (lit) Batuu.Canvas else Batuu.Dust)
+        }
     }
 }
 
@@ -620,6 +618,7 @@ private fun BeaconsTab(vm: DroidViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Lamp(true, Batuu.Verdigris, 8.dp)
+                Spacer(Modifier.width(8.dp))
                 Text("Broadcasting $active", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Batuu.Canvas)
                 PlateButton("Stop", { vm.stopBeacon() })
             }

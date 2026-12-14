@@ -1,6 +1,6 @@
 package io.droidremote.ui
 
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -83,11 +83,11 @@ private val DroidScheme = darkColorScheme(
 )
 
 private val DroidShapes = Shapes(
-    extraSmall = CutCornerShape(3.dp),
-    small = CutCornerShape(5.dp),
-    medium = CutCornerShape(8.dp),
-    large = CutCornerShape(12.dp),
-    extraLarge = CutCornerShape(14.dp),
+    extraSmall = RoundedCornerShape(3.dp),
+    small = RoundedCornerShape(5.dp),
+    medium = RoundedCornerShape(6.dp),
+    large = RoundedCornerShape(8.dp),
+    extraLarge = RoundedCornerShape(10.dp),
 )
 
 @Composable

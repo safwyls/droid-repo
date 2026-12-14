@@ -182,6 +182,7 @@ private fun ScanStep(blips: List<Blip>, scanning: Boolean, reducedMotion: Boolea
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Lamp(scanning, Batuu.Ochre, 7.dp)
+            Spacer(Modifier.width(7.dp))
             Text(
                 when {
                     !scanning -> "Scanner off"
@@ -341,6 +342,7 @@ private fun IdentifyStep(view: ClaimView, link: LinkState, actions: ClaimActions
                     color = if (ready) Batuu.Verdigris else Batuu.Ochre,
                     size = 8.dp,
                 )
+                Spacer(Modifier.width(7.dp))
                 Text(
                     when (link) {
                         LinkState.READY -> "Linked"
@@ -509,7 +511,7 @@ private fun TagStep(view: ClaimView, actions: ClaimActions) {
         Spacer(Modifier.height(8.dp))
         PlateButton("Suggest a designation", actions.suggestName)
         Spacer(Modifier.height(18.dp))
-        PlateButton("Save to your droids", actions.save, Modifier.fillMaxWidth(), tone = Tone.Ochre, enabled = view.name.isNotBlank())
+        PlateButton("Save to your droids", actions.save, Modifier.fillMaxWidth(), tone = Tone.Ochre, enabled = view.name.isNotBlank(), style = MaterialTheme.typography.titleLarge, center = true)
     }
 }
 

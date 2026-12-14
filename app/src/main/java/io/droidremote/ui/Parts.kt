@@ -1,6 +1,7 @@
 package io.droidremote.ui
 
-import androidx.compose.foundation.border
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -13,10 +14,12 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,10 +27,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,15 +38,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -55,62 +56,153 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-enum class Tone(val fill: Color, val text: Color) {
-    Ochre(Batuu.Ochre, Batuu.Soot),
-    Metal(Batuu.PanelHi, Batuu.Canvas),
-    Oxide(Batuu.Oxide, Batuu.Canvas),
-    Live(Batuu.VerdigrisDeep, Batuu.Canvas),
+/*
+ * Controls are vintage keyboard keys (Andor's "big, chunky button" brief): a face that rides on a
+ * visible side wall and really travels when pressed. Latching state shows on chrome-ring lamps,
+ * the bezel-and-lens lights found all over the original trilogy sets.
+ */
+
+/** Key colourways: face gradient, side wall, edge and legend. */
+enum class Tone(val top: Color, val bottom: Color, val side: Color, val edge: Color, val text: Color) {
+    Bone(Color(0xFFE4D8BE), Color(0xFFD2C4A6), Color(0xFF8F8268), Color(0xFF8C7F66), Color(0xFF2A241E)),
+    Metal(Color(0xFF57504A), Color(0xFF463F38), Color(0xFF2A2520), Color(0xFF1E1A16), Batuu.Canvas),
+    Ochre(Color(0xFFE2B05C), Color(0xFFC48F3C), Color(0xFF7E5A24), Color(0xFF6A4B1C), Color(0xFF2A1E0E)),
+    Oxide(Color(0xFFCE5C40), Color(0xFFA8432D), Color(0xFF5E2316), Color(0xFF4A1C12), Color(0xFFFBEBDD)),
 }
 
-/** Path for a plate with the top-left and bottom-right corners cut, like stamped sheet metal. */
-private fun platePath(size: Size, cut: Float): Path = Path().apply {
-    moveTo(cut, 0f)
-    lineTo(size.width, 0f)
-    lineTo(size.width, size.height - cut)
-    lineTo(size.width - cut, size.height)
-    lineTo(0f, size.height)
-    lineTo(0f, cut)
-    close()
-}
+private val KeyDepth = 6.dp
+private val KeyRadius = 7.dp
 
 /**
- * Stamped metal plate: fill, a lit top edge, a shadowed bottom edge and optional rivets
- * in the two uncut corners.
+ * Panel: a rounded sheet-metal plate with a lit top edge, a shadowed bottom edge and,
+ * optionally, slotted screws in two corners. [cut] is the corner radius (kept for old call sites).
  */
-fun Modifier.plate(fill: Color, cut: Dp = 10.dp, rivets: Boolean = false, outline: Color? = null): Modifier =
+fun Modifier.plate(fill: Color, cut: Dp = 6.dp, rivets: Boolean = false, outline: Color? = null): Modifier =
     drawWithCache {
-        val c = cut.toPx()
-        val path = platePath(size, c)
-        val hl = Batuu.Canvas.copy(alpha = 0.10f)
-        val sh = Color.Black.copy(alpha = 0.35f)
+        val r = CornerRadius(cut.coerceAtMost(8.dp).toPx())
         val px = 1.dp.toPx()
-        val r = 2.5.dp.toPx()
-        val inset = 7.dp.toPx()
+        val screwR = 3.5.dp.toPx()
+        val inset = 8.dp.toPx()
         onDrawBehind {
-            drawPath(path, fill)
-            clipPath(path) {
-                drawLine(hl, Offset(c, px / 2), Offset(size.width, px / 2), px)
-                drawLine(hl, Offset(px / 2, c), Offset(px / 2, size.height), px)
-                drawLine(sh, Offset(0f, size.height - px / 2), Offset(size.width - c, size.height - px / 2), px * 1.5f)
-                drawLine(sh, Offset(size.width - px / 2, 0f), Offset(size.width - px / 2, size.height - c), px * 1.5f)
-            }
-            if (outline != null) drawPath(path, outline, style = androidx.compose.ui.graphics.drawscope.Stroke(px * 1.5f))
+            drawRoundRect(Color.Black.copy(alpha = 0.35f), Offset(0f, 2 * px), size, r)
+            drawRoundRect(fill, Offset.Zero, size, r)
+            drawLine(Batuu.Canvas.copy(alpha = 0.09f), Offset(r.x, px / 2), Offset(size.width - r.x, px / 2), px)
+            if (outline != null) drawRoundRect(outline, Offset.Zero, size, r, style = Stroke(px * 1.5f))
             if (rivets) {
                 listOf(Offset(size.width - inset, inset), Offset(inset, size.height - inset)).forEach { p ->
-                    drawCircle(Color.Black.copy(alpha = 0.4f), r, p + Offset(px * 0.6f, px * 0.6f))
-                    drawCircle(Batuu.Edge, r, p)
-                    drawCircle(Batuu.Canvas.copy(alpha = 0.18f), r * 0.45f, p - Offset(r * 0.3f, r * 0.3f))
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFF9B9387), Color(0xFF47423C)), p - Offset(screwR * .3f, screwR * .3f), screwR * 1.4f), screwR, p)
+                    drawLine(Color(0xFF191512), p + Offset(-screwR * .7f, screwR * .7f), p + Offset(screwR * .7f, -screwR * .7f), px * 1.2f)
                 }
             }
         }
     }
 
-/** A pressable plate. Sinks a pixel when pressed; shows an ochre outline under keyboard or gamepad focus. */
+/**
+ * Chrome-ring lamp: a polished bezel around a domed lens. Dark lens when off; lit, it glows.
+ * [size] is the lens radius-ish scale kept from the old flat lamp; the bezel is drawn around it.
+ */
+@Composable
+fun Lamp(lit: Boolean, color: Color = Batuu.Verdigris, size: Dp = 8.dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(size * 2.4f).drawWithCache {
+            val c = Offset(this.size.width / 2, this.size.height / 2)
+            val bezel = this.size.minDimension / 2
+            val lens = bezel * 0.68f
+            val chrome = Brush.linearGradient(
+                0f to Color(0xFFEDE7DC), 0.45f to Color(0xFF8A8379), 0.62f to Color(0xFF565049), 1f to Color(0xFFCFC8BC),
+                start = c - Offset(bezel, bezel), end = c + Offset(bezel, bezel),
+            )
+            val dark = lerpColor(color, Color(0xFF14110E), 0.72f)
+            val lensBrush = if (lit) {
+                Brush.radialGradient(listOf(lerpColor(color, Color.White, 0.75f), color, lerpColor(color, Color.Black, 0.45f)), c - Offset(lens * .25f, lens * .3f), lens * 1.3f)
+            } else {
+                Brush.radialGradient(listOf(lerpColor(dark, Color.White, 0.12f), dark, lerpColor(dark, Color.Black, 0.5f)), c - Offset(lens * .25f, lens * .3f), lens * 1.3f)
+            }
+            val glow = Brush.radialGradient(listOf(color.copy(alpha = 0.55f), Color.Transparent), c, bezel * 1.9f)
+            onDrawBehind {
+                if (lit) drawCircle(glow, bezel * 1.9f, c)
+                drawCircle(Color.Black.copy(alpha = 0.5f), bezel, c + Offset(0f, 1.dp.toPx()))
+                drawCircle(chrome, bezel, c)
+                drawCircle(lensBrush, lens, c)
+                drawCircle(Color.Black.copy(alpha = 0.35f), lens, c, style = Stroke(1.dp.toPx()))
+                drawCircle(Color.White.copy(alpha = if (lit) 0.55f else 0.14f), lens * 0.3f, c - Offset(lens * .32f, lens * .36f))
+            }
+        }
+    )
+}
+
+/**
+ * The key itself. The face sits on its side wall and sinks 4dp while pressed, 3dp while latched.
+ * [lamp] adds a chrome-ring lamp in the top-right corner (null for none).
+ */
+@Composable
+fun KeyCap(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: Tone = Tone.Metal,
+    enabled: Boolean = true,
+    latched: Boolean = false,
+    lamp: Boolean? = null,
+    lampColor: Color = Batuu.Verdigris,
+    role: Role = Role.Button,
+    contentAlignment: Alignment = Alignment.TopStart,
+    padding: PaddingValues = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+    minHeight: Dp = 44.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val focused by source.collectIsFocusedAsState()
+    val travel by animateDpAsState(
+        when { pressed && enabled -> 4.dp; latched -> 3.dp; else -> 0.dp },
+        tween(if (pressed) 40 else 90), label = "travel",
+    )
+    val faceTop = if (enabled) tone.top else Batuu.Panel
+    val faceBottom = if (enabled) tone.bottom else Batuu.Panel
+    val side = if (enabled) tone.side else Batuu.StoneDeep
+    Box(
+        modifier
+            .clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
+            .padding(bottom = KeyDepth)
+            .heightIn(min = minHeight)
+            .drawBehind {
+                val t = travel.toPx()
+                val d = KeyDepth.toPx()
+                val r = CornerRadius(KeyRadius.toPx())
+                val px = 1.dp.toPx()
+                // floor shadow shrinks as the key goes down
+                drawRoundRect(Color.Black.copy(alpha = 0.42f * (1f - t / d * 0.6f)), Offset(0f, d + 3 * px - t * 0.5f), size, r)
+                drawRoundRect(side, Offset(0f, d), size, r)
+                drawRoundRect(Brush.verticalGradient(listOf(faceTop, faceBottom), startY = t, endY = t + size.height), Offset(0f, t), size, r)
+                drawRoundRect(tone.edge.copy(alpha = if (enabled) 1f else 0.4f), Offset(0f, t), size, r, style = Stroke(px))
+                drawLine(Color.White.copy(alpha = if (tone == Tone.Metal) 0.12f else 0.45f), Offset(r.x, t + 1.5f * px), Offset(size.width - r.x, t + 1.5f * px), px * 1.5f)
+                if (focused) drawRoundRect(Batuu.Ochre, Offset(-3 * px, t - 3 * px), Size(size.width + 6 * px, size.height + 6 * px), CornerRadius(r.x + 3 * px), style = Stroke(px * 2))
+            },
+        propagateMinConstraints = true,
+    ) {
+        Box(
+            Modifier
+                .graphicsLayer { translationY = travel.toPx() }
+                .padding(padding)
+                .padding(end = if (lamp != null) 18.dp else 0.dp),
+            contentAlignment = contentAlignment,
+            content = content,
+        )
+        if (lamp != null) {
+            Box(Modifier.fillMaxSize().graphicsLayer { translationY = travel.toPx() }, contentAlignment = Alignment.TopEnd) {
+                Lamp(lamp, lampColor, 7.dp, Modifier.padding(top = 4.dp, end = 4.dp))
+            }
+        }
+    }
+}
+
+/** A key with a text legend: top-left like a terminal key, or centred for the big ones. */
 @Composable
 fun PlateButton(
     text: String,
@@ -119,71 +211,47 @@ fun PlateButton(
     tone: Tone = Tone.Metal,
     enabled: Boolean = true,
     cut: Dp = 7.dp,
-    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge,
+    padding: PaddingValues = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+    style: TextStyle = MaterialTheme.typography.labelLarge,
+    center: Boolean = false,
+    latched: Boolean = false,
+    lamp: Boolean? = null,
 ) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val focused by source.collectIsFocusedAsState()
-    val fill = when {
-        !enabled -> Batuu.Panel
-        pressed -> lerpColor(tone.fill, Color.Black, 0.22f)
-        else -> tone.fill
-    }
-    Box(
-        modifier
-            .heightIn(min = 44.dp)
-            .plate(fill, cut, outline = if (focused) Batuu.Ochre else null)
-            .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(padding),
-        contentAlignment = Alignment.Center,
+    KeyCap(
+        onClick, modifier, tone, enabled, latched, lamp,
+        contentAlignment = if (center) Alignment.Center else Alignment.TopStart,
+        padding = padding,
     ) {
         Text(
             text,
             style = style,
-            color = if (enabled) tone.text else Batuu.Dust.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.offset(y = if (pressed) 1.dp else 0.dp),
+            color = if (enabled) tone.text else Batuu.Dust.copy(alpha = 0.7f),
+            textAlign = if (center) TextAlign.Center else TextAlign.Start,
         )
     }
 }
 
-/** Selectable tag: lit verdigris when on, a bare scuffed outline when off. */
+/** Selectable tag: a latching key whose lamp lights when it's on. */
 @Composable
 fun Tag(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    val shape = CutCornerShape(topStart = 6.dp, bottomEnd = 6.dp)
-    Box(
-        modifier
-            .heightIn(min = 40.dp)
-            .then(
-                if (selected) Modifier.plate(Batuu.VerdigrisDeep, 6.dp, outline = if (focused) Batuu.Ochre else Batuu.Verdigris)
-                else Modifier.border(1.dp, if (focused) Batuu.Ochre else Batuu.Edge, shape)
-            )
-            .clickable(source, indication = null, role = Role.Checkbox, onClick = onClick)
-            .semantics { stateDescription = if (selected) "on" else "off" }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+    KeyCap(
+        onClick, modifier.semantics { stateDescription = if (selected) "on" else "off" },
+        tone = Tone.Metal, latched = selected, lamp = selected, role = Role.Checkbox, minHeight = 40.dp,
     ) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = if (selected) Batuu.Canvas else Batuu.Dust)
     }
 }
 
-/** Two- or three-way selector cut from one plate. */
+/** One-of-several choice as a row of latching keys, each with a lamp. */
 @Composable
 fun <T> Selector(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.plate(Batuu.StoneDeep, 7.dp).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (value, label) ->
             val on = value == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 40.dp)
-                    .then(if (on) Modifier.plate(Batuu.VerdigrisDeep, 5.dp) else Modifier)
-                    .clickable(role = Role.RadioButton) { onSelect(value) }
-                    .semantics { stateDescription = if (on) "selected" else "not selected" },
-                contentAlignment = Alignment.Center,
+            KeyCap(
+                { onSelect(value) },
+                Modifier.weight(1f).semantics { stateDescription = if (on) "selected" else "not selected" },
+                tone = Tone.Metal, latched = on, lamp = on, role = Role.RadioButton,
             ) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) Batuu.Canvas else Batuu.Dust)
             }
@@ -273,78 +341,21 @@ fun Gauge(
     }
 }
 
-/** Indicator lamp. Glows when lit. */
-@Composable
-fun Lamp(lit: Boolean, color: Color = Batuu.Verdigris, size: Dp = 10.dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(size * 2).drawWithCache {
-            val r = size.toPx() / 2
-            val c = Offset(this.size.width / 2, this.size.height / 2)
-            val glow = Brush.radialGradient(listOf(color.copy(alpha = 0.45f), Color.Transparent), c, r * 2)
-            onDrawBehind {
-                if (lit) drawCircle(glow, r * 2, c)
-                drawCircle(Color.Black.copy(alpha = 0.5f), r + 1.5f, c)
-                drawCircle(if (lit) color else lerpColor(color, Batuu.StoneDeep, 0.75f), r, c)
-                drawCircle(Color.White.copy(alpha = if (lit) 0.35f else 0.08f), r * 0.35f, c - Offset(r * 0.3f, r * 0.3f))
-            }
-        }
-    )
-}
-
-/** Stop control: oxide plate with hazard bands at both ends. */
+/** Stop: the oxide key, big and centred. */
 @Composable
 fun StopPlate(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    Box(
-        modifier
-            .height(64.dp)
-            .plate(if (pressed) Batuu.Oxide else Batuu.OxideHi, 12.dp)
-            .drawWithCache {
-                val band = 34.dp.toPx()
-                val stripe = 9.dp.toPx()
-                val path = platePath(size, 12.dp.toPx())
-                onDrawBehind {
-                    clipPath(path) {
-                        for (end in listOf(0f, size.width - band)) {
-                            drawRect(Batuu.Soot, Offset(end, 0f), Size(band, size.height))
-                            var x = end - size.height
-                            while (x < end + band) {
-                                val p = Path().apply {
-                                    moveTo(x, size.height); lineTo(x + stripe, size.height)
-                                    lineTo(x + stripe + size.height, 0f); lineTo(x + size.height, 0f); close()
-                                }
-                                clipRectEnd(end, band) { drawPath(p, Batuu.Ochre.copy(alpha = 0.85f)) }
-                                x += stripe * 2
-                            }
-                        }
-                    }
-                }
-            }
-            .clickable(source, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.headlineSmall,
-            color = Batuu.Canvas,
-            modifier = Modifier.offset(y = if (pressed) 1.dp else 0.dp),
-        )
+    KeyCap(onClick, modifier, tone = Tone.Oxide, contentAlignment = Alignment.Center, minHeight = 60.dp) {
+        Text(text, style = MaterialTheme.typography.headlineSmall, color = Tone.Oxide.text)
     }
 }
 
-private inline fun androidx.compose.ui.graphics.drawscope.DrawScope.clipRectEnd(
-    left: Float, width: Float, block: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit,
-) = clipRect(left, 0f, left + width, size.height, block = block)
-
-/** Press-and-hold control used by calibration. */
+/** Press-and-hold key used by calibration: held down (latched) and ochre while you hold it. */
 @Composable
 fun HoldPlate(label: String, active: Boolean, modifier: Modifier = Modifier, onPress: () -> Unit, onRelease: () -> Unit) {
     var held by remember { mutableStateOf(false) }
+    val down = held || active
     Box(
         modifier
-            .heightIn(min = 52.dp)
-            .plate(if (held || active) Batuu.Ochre else Batuu.PanelHi, 8.dp)
             .focusable()
             .semantics { role = Role.Button }
             .pointerInput(Unit) {
@@ -354,14 +365,17 @@ fun HoldPlate(label: String, active: Boolean, modifier: Modifier = Modifier, onP
                     waitForUpOrCancellation()
                     held = false; onRelease()
                 }
-            }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+            },
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (held || active) Batuu.Soot else Batuu.Canvas, textAlign = TextAlign.Center)
+        // The key draws itself; the gesture above drives it, so its own click does nothing.
+        KeyCap({}, Modifier.fillMaxWidth(), tone = if (down) Tone.Ochre else Tone.Metal, latched = down,
+            contentAlignment = Alignment.Center, minHeight = 48.dp) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = if (down) Tone.Ochre.text else Batuu.Canvas, textAlign = TextAlign.Center)
+        }
     }
 }
 
+/** On/off setting: a latching key that stays down with its lamp lit while on. */
 @Composable
 fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -370,13 +384,13 @@ fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = Batuu.Dust)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(
-            checked, onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Batuu.Verdigris, checkedTrackColor = Batuu.VerdigrisDeep, checkedBorderColor = Batuu.Verdigris,
-                uncheckedThumbColor = Batuu.Dust, uncheckedTrackColor = Batuu.StoneDeep, uncheckedBorderColor = Batuu.Edge,
-            ),
-        )
+        KeyCap(
+            { onChange(!checked) },
+            Modifier.widthIn(min = 78.dp).semantics { stateDescription = if (checked) "on" else "off" },
+            tone = Tone.Metal, latched = checked, lamp = checked, role = Role.Switch,
+        ) {
+            Text(if (checked) "On" else "Off", style = MaterialTheme.typography.labelLarge, color = if (checked) Batuu.Canvas else Batuu.Dust)
+        }
     }
 }
 

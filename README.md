@@ -109,7 +109,7 @@ Left stick drives (arcade). Right stick X turns the dome. In tank mode the stick
 
 ## Look
 
-Black Spire Outpost workshop: stamped chamfered plates, a dusk-stone palette with ochre for controls, verdigris for live state and oxide red only for Stop. Type is Big Shoulders Stencil (headings) and Archivo Narrow (text), both under the SIL Open Font License; the licenses are in `licenses/`.
+Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor's prop brief: bone keys for sounds, dark keys for everything else, ochre for the main action and oxide for Stop. Each key sits on a visible side wall and travels when pressed. Latching keys (drive mode, settings, lights, tags) stay down with a chrome-ring lamp lit, the bezel-and-lens lights from the original trilogy sets. Panels are rounded sheet metal with slotted screws, on a dusk-stone palette. Type is Big Shoulders Stencil for headings and Archivo Narrow for text, both under the SIL Open Font License, with licenses in `licenses/`.
 
 ## Credits
 
