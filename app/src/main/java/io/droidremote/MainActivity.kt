@@ -61,6 +61,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Never leave a droid driving with nobody holding the controls.
         vm.emergencyStop()
+        // And don't keep the radio scanning in the background.
+        vm.stopScan()
     }
 
     // ---------------- gamepad ----------------

@@ -12,8 +12,8 @@ android {
         applicationId = "io.droidremote"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0-poc"
+        versionCode = 4
+        versionName = "0.4.0-poc"
     }
 
     // Release signing comes from the environment (CI decodes the KEYSTORE_BASE64 secret to a file).
@@ -61,4 +61,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
     testImplementation("junit:junit:4.13.2")
+    // Real org.json for JVM unit tests (android.jar only ships stubs).
+    testImplementation("org.json:json:20261213")
 }

@@ -1,6 +1,6 @@
 # Droid Repo (POC)
 
-![Drive, Sounds, Lights and Setup screens](docs/screens.png)
+![Droids, Drive and Setup screens](docs/screens.png)
 
 An Android controller for Galaxy's Edge Droid Depot droids, built on community reverse engineering. Kotlin + Jetpack Compose, minSdk 31, no network access, no accounts.
 
@@ -64,13 +64,28 @@ Unit tests check every frame byte-for-byte against the reference implementations
 - **Beacon reactions while connected.** Logging in turns off the droid's own advertising. Whether it still reacts to beacons while connected is unknown, so test beacons with the app disconnected.
 - **Wheel direction.** If arcade turning is mirrored, flip *Swap left/right wheels*.
 
+## Droids
+
+The Droids tab lists every droid you've claimed. Each one keeps its own name, start power, wheel and dome wiring switches, and volume. Selecting a droid loads its calibration. Stick feel (deadzone, response, top speed, ramps) applies to every droid. The app drives one droid at a time.
+
+To add one, tap **Claim a droid**:
+
+1. **Find:** a scanner shows droids in range. Closer droids sit nearer the centre, and droids you've already claimed show in green.
+2. **Identify:** the app links to the droid. Make it chirp or flash its lights to check it's the one you meant.
+3. **Bolt:** press and hold the restraining bolt until it seats, with a haptic tick as it winds in. The droid then plays its activation reaction.
+4. **Tag:** name it, or take a suggested designation in its series' style that avoids well-known canon names.
+
+Updating from 0.3 turns your old single-droid calibration into a saved droid called "My droid".
+
+![Claim flow](docs/claim.png)
+
 ## Stick tuning
 
 In Setup:
 
 - **Deadzone (0–30%):** stick travel ignored around centre. The dashed ring on each dial shows it.
 - **Response:** linear, or curved for finer control just above start power.
-- **Start power:** the minimum that actually turns each motor, set by calibration.
+- **Start power:** the minimum that actually turns each motor, set by calibration and saved per droid.
 - **Top speed:** the maximum.
 - **Drive ramp and dome ramp:** the motor ramp sent with each command, set separately.
 

@@ -21,6 +21,12 @@ import io.droidremote.protocol.SpeedCurve
 import io.droidremote.protocol.Step
 import io.droidremote.protocol.hexToBytesOrNull
 import io.droidremote.protocol.toHex
+import io.droidremote.protocol.RUnitLed
+import io.droidremote.roster.Calibration
+import io.droidremote.roster.Designations
+import io.droidremote.roster.Roster
+import io.droidremote.roster.RosterCodec
+import io.droidremote.roster.SavedDroid
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +61,23 @@ data class Settings(
     val domeViaMotor2: Boolean = false,
     val swapWheels: Boolean = false,
     val invertDome: Boolean = false,
+) {
+    fun withCalibration(c: Calibration) = copy(
+        driveStart = c.driveStart, domeStart = c.domeStart, swapWheels = c.swapWheels,
+        invertDome = c.invertDome, domeViaMotor2 = c.domeViaMotor2,
+    )
+
+    fun calibration(volume: Int) = Calibration(driveStart, domeStart, swapWheels, invertDome, domeViaMotor2, volume)
+}
+
+enum class ClaimStep { SCAN, IDENTIFY, BOLT, TAG }
+
+/** State of the claim-a-droid flow; null in the view model means it isn't open. */
+data class ClaimUi(
+    val step: ClaimStep = ClaimStep.SCAN,
+    val target: FoundDroid? = null,
+    val name: String = "",
+    val boltSeated: Boolean = false,
 )
 
 class DroidViewModel(app: Application) : AndroidViewModel(app) {
@@ -87,7 +110,14 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     private val _connectedName = MutableStateFlow<String?>(null)
     val connectedName: StateFlow<String?> = _connectedName
 
-    val lastAddress: String? get() = prefs.getString("last_address", null)
+    private val _roster = MutableStateFlow(loadRoster())
+    val roster: StateFlow<Roster> = _roster
+
+    private val _claim = MutableStateFlow<ClaimUi?>(null)
+    val claim: StateFlow<ClaimUi?> = _claim
+
+    /** Address of the droid the link is (or was last) connecting to. */
+    private var connectingAddress: String? = null
 
     // ---- drive targets, -1..1 ----
     @Volatile private var manualLeft = 0f
@@ -113,17 +143,27 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     val ledsOn: StateFlow<Int> = _ledsOn
 
     init {
+        _roster.value.active?.let { applyCalibration(it.calibration) }
         applyLinkSettings(_settings.value)
         link.onReady = {
             link.send(Frames.volume(_volume.value))
             sent.fill(0); lastDir.fill(0)
+            connectingAddress?.let { addr ->
+                if (_roster.value.find(addr) != null) {
+                    saveRoster(_roster.value.update(addr) { it.copy(lastConnectedAt = System.currentTimeMillis()) })
+                }
+            }
         }
         viewModelScope.launch { driveLoop() }
     }
 
     // ---------------- connection ----------------
 
-    fun startScan() {
+    private var scanStopJob: Job? = null
+
+    /** Short scan by default; the claim scanner keeps listening until a droid is picked. */
+    fun startScan(continuous: Boolean = false) {
+        scanStopJob?.cancel()
         _found.value = emptyList()
         val ok = radio.startScan { d ->
             _found.update { list ->
@@ -131,25 +171,22 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         _scanning.value = ok
-        if (ok) viewModelScope.launch { delay(12_000); stopScan() }
+        if (ok && !continuous) scanStopJob = viewModelScope.launch { delay(12_000); stopScan() }
     }
 
     fun stopScan() {
+        scanStopJob?.cancel()
         radio.stopScan()
         _scanning.value = false
     }
 
-    fun connect(d: FoundDroid) {
+    /** Connect to the active droid from the roster. */
+    fun connectActive() {
+        val a = _roster.value.active ?: return
+        val dev = radio.device(a.address) ?: run { log("Bluetooth is off"); return }
         stopScan()
-        prefs.edit { putString("last_address", d.address) }
-        _connectedName.value = d.advert?.let { "${it.personalityName} · ${it.affiliationName}" } ?: d.address
-        link.connect(d.device)
-    }
-
-    fun reconnectLast() {
-        val addr = lastAddress ?: return
-        val dev = radio.device(addr) ?: return
-        _connectedName.value = addr
+        connectingAddress = a.address
+        _connectedName.value = a.name
         link.connect(dev)
     }
 
@@ -158,6 +195,169 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
             stopAllNow()
             link.disconnect()
         }
+    }
+
+    // ---------------- roster ----------------
+
+    private fun loadRoster(): Roster {
+        prefs.getString("roster", null)?.let { return RosterCodec.decode(it) }
+        // First run after updating from a single-droid version: carry the old calibration over.
+        val legacy = Calibration(
+            driveStart = prefs.getInt("drive_start", 120),
+            domeStart = prefs.getInt("dome_start", 110),
+            swapWheels = prefs.getBoolean("swap_wheels", false),
+            invertDome = prefs.getBoolean("invert_dome", false),
+            domeViaMotor2 = prefs.getBoolean("dome_motor2", false),
+            volume = prefs.getInt("volume", 24),
+        )
+        val r = RosterCodec.migrate(prefs.getString("last_address", null), legacy, System.currentTimeMillis())
+        prefs.edit { putString("roster", RosterCodec.encode(r)) }
+        return r
+    }
+
+    private fun saveRoster(r: Roster) {
+        _roster.value = r
+        prefs.edit { putString("roster", RosterCodec.encode(r)) }
+    }
+
+    private fun applyCalibration(c: Calibration) {
+        _settings.update { it.withCalibration(c) }
+        _volume.value = c.volume
+    }
+
+    /** Make a saved droid the one the controls and calibration apply to. */
+    fun selectDroid(address: String) {
+        val r = _roster.value
+        if (r.activeAddress.equals(address, true)) return
+        if (link.state.value != LinkState.DISCONNECTED) disconnect()
+        val next = r.setActive(address)
+        saveRoster(next)
+        next.active?.let { applyCalibration(it.calibration) }
+    }
+
+    fun renameDroid(address: String, name: String) {
+        val n = name.trim().take(24)
+        if (n.isEmpty()) return
+        saveRoster(_roster.value.update(address) { it.copy(name = n) })
+        if (_roster.value.activeAddress.equals(address, true) && link.state.value != LinkState.DISCONNECTED) {
+            _connectedName.value = n
+        }
+    }
+
+    /** Remove a droid and its calibration. */
+    fun releaseDroid(address: String) {
+        if (connectingAddress.equals(address, true) && link.state.value != LinkState.DISCONNECTED) disconnect()
+        val next = _roster.value.remove(address)
+        saveRoster(next)
+        next.active?.let { applyCalibration(it.calibration) }
+    }
+
+    // ---------------- claim flow ----------------
+
+    fun beginClaim() {
+        emergencyStop()
+        if (link.state.value != LinkState.DISCONNECTED) disconnect()
+        _claim.value = ClaimUi()
+        startScan(continuous = true)
+    }
+
+    fun claimPick(d: FoundDroid) {
+        stopScan()
+        val existing = _roster.value.find(d.address)
+        if (existing != null) {
+            // Already claimed: just switch to it and connect.
+            _claim.value = null
+            selectDroid(existing.address)
+            connectActive()
+            return
+        }
+        connectingAddress = d.address
+        _connectedName.value = d.advert?.personalityName ?: "New droid"
+        link.connect(d.device)
+        _claim.value = ClaimUi(ClaimStep.IDENTIFY, d, Designations.suggest(d.advert?.personality ?: 1))
+    }
+
+    fun claimRetryLink() {
+        val t = _claim.value?.target ?: return
+        connectingAddress = t.address
+        link.connect(t.device)
+    }
+
+    fun claimChirp() = playRandom(2)
+
+    fun claimFlash() {
+        viewModelScope.launch {
+            link.send(Frames.disableHeadLeds(RUnitLed.ALL))
+            repeat(4) {
+                link.send(Frames.ledOn(RUnitLed.ALL)); delay(160)
+                link.send(Frames.ledOff(RUnitLed.ALL)); delay(160)
+            }
+            link.send(Frames.enableHeadLeds(0xFF))
+        }
+    }
+
+    fun claimConfirm() = _claim.update { it?.copy(step = ClaimStep.BOLT) }
+
+    fun claimReject() {
+        if (link.state.value != LinkState.DISCONNECTED) disconnect()
+        _claim.value = ClaimUi()
+        startScan(continuous = true)
+    }
+
+    /** The bolt is seated: the droid plays its activation reaction, then the tag step opens. */
+    fun claimBoltSeated() {
+        val c = _claim.value ?: return
+        if (c.boltSeated) return
+        _claim.value = c.copy(boltSeated = true)
+        fire(Frames.script(8))
+        viewModelScope.launch {
+            delay(2400)
+            _claim.update { if (it?.step == ClaimStep.BOLT) it.copy(step = ClaimStep.TAG) else it }
+        }
+    }
+
+    fun claimSetName(n: String) = _claim.update { it?.copy(name = n.take(24)) }
+
+    fun claimSuggestName() = _claim.update {
+        it?.copy(name = Designations.suggest(it.target?.advert?.personality ?: 1))
+    }
+
+    fun claimSave() {
+        val c = _claim.value ?: return
+        val t = c.target ?: return
+        val now = System.currentTimeMillis()
+        val d = SavedDroid(
+            address = t.address,
+            name = c.name.trim().ifBlank { Designations.suggest(t.advert?.personality ?: 1) },
+            personality = t.advert?.personality ?: 0,
+            affiliation = t.advert?.affiliation ?: -1,
+            calibration = Calibration(volume = _volume.value),
+            claimedAt = now,
+            lastConnectedAt = now,
+        )
+        saveRoster(_roster.value.upsert(d))
+        applyCalibration(d.calibration)
+        _connectedName.value = d.name
+        _claim.value = null
+        log("Claimed ${d.name}")
+    }
+
+    /** Step back through the flow; from the scanner this closes it. */
+    fun claimBack() {
+        when (_claim.value?.step) {
+            ClaimStep.SCAN, null -> claimCancel()
+            ClaimStep.IDENTIFY -> claimReject()
+            ClaimStep.BOLT -> _claim.update { it?.copy(step = ClaimStep.IDENTIFY) }
+            ClaimStep.TAG -> _claim.update { it?.copy(step = ClaimStep.BOLT) }
+        }
+    }
+
+    fun claimCancel() {
+        stopScan()
+        val c = _claim.value
+        _claim.value = null
+        val t = c?.target
+        if (t != null && _roster.value.find(t.address) == null && link.state.value != LinkState.DISCONNECTED) disconnect()
     }
 
     private fun onNotification(n: DroidNotification) {
@@ -170,6 +370,9 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         val s = f(_settings.value)
         _settings.value = s
         applyLinkSettings(s)
+        _roster.value.active?.let { a ->
+            saveRoster(_roster.value.update(a.address) { it.copy(calibration = s.calibration(_volume.value)) })
+        }
         prefs.edit {
             putFloat("max_power", s.maxPower); putFloat("dome_power", s.domePower)
             putInt("drive_start", s.driveStart); putInt("dome_start", s.domeStart)
@@ -352,6 +555,9 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         val c = v.coerceIn(0, 31)
         _volume.value = c
         prefs.edit { putInt("volume", c) }
+        _roster.value.active?.let { a ->
+            saveRoster(_roster.value.update(a.address) { it.copy(calibration = it.calibration.copy(volume = c)) })
+        }
         fire(Frames.volume(c))
     }
 

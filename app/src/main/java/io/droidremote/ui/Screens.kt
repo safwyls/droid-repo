@@ -55,6 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.droidremote.DroidViewModel
 import io.droidremote.MixMode
+import io.droidremote.ClaimUi
+import io.droidremote.roster.SavedDroid
+import androidx.activity.compose.BackHandler
 import io.droidremote.ble.LinkState
 import io.droidremote.protocol.AUDIO_GROUPS
 import io.droidremote.protocol.Beacons
@@ -65,16 +68,31 @@ import io.droidremote.protocol.RoutineParser
 import io.droidremote.protocol.SAFE_SCRIPTS
 import kotlin.math.roundToInt
 
-private val TABS = listOf("Drive", "Sounds", "Lights", "Routines", "Beacons", "Console", "Setup")
+private val TABS = listOf("Droids", "Drive", "Sounds", "Lights", "Routines", "Beacons", "Console", "Setup")
 
 @Composable
-fun App(vm: DroidViewModel, permissionsOk: Boolean, initialTab: Int = 0, requestPermissions: () -> Unit) {
-    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-    var showConnect by remember { mutableStateOf(false) }
+fun App(vm: DroidViewModel, permissionsOk: Boolean, initialTab: Int = -1, requestPermissions: () -> Unit) {
+    val roster by vm.roster.collectAsState()
+    val claim by vm.claim.collectAsState()
+    // New installs land on Droids to claim one; everyone else lands on Drive.
+    var tab by rememberSaveable { mutableIntStateOf(if (initialTab >= 0) initialTab else if (roster.droids.isEmpty()) 0 else 1) }
+
+    BackHandler(enabled = claim != null) { vm.claimBack() }
 
     Box(Modifier.fillMaxSize().background(Batuu.Stone).grit()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            TopBar(vm, onConnect = { if (permissionsOk) showConnect = true else requestPermissions() })
+            val c = claim
+            if (c != null) {
+                ClaimRoute(vm, c)
+                return@Column
+            }
+            TopBar(vm, onConnect = {
+                when {
+                    !permissionsOk -> requestPermissions()
+                    roster.active != null -> vm.connectActive()
+                    else -> vm.beginClaim()
+                }
+            })
             if (!permissionsOk) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).plate(Batuu.Panel).padding(12.dp),
@@ -91,24 +109,60 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, initialTab: Int = 0, request
             TabRail(tab) { tab = it }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
-                    0 -> DriveTab(vm)
-                    1 -> SoundTab(vm)
-                    2 -> LightsTab(vm)
-                    3 -> RoutinesTab(vm)
-                    4 -> BeaconsTab(vm)
-                    5 -> ConsoleTab(vm)
-                    6 -> SetupTab(vm)
+                    0 -> DroidsTab(vm, permissionsOk, requestPermissions)
+                    1 -> DriveTab(vm)
+                    2 -> SoundTab(vm)
+                    3 -> LightsTab(vm)
+                    4 -> RoutinesTab(vm)
+                    5 -> BeaconsTab(vm)
+                    6 -> ConsoleTab(vm)
+                    7 -> SetupTab(vm)
                 }
             }
         }
     }
-    if (showConnect) ConnectDialog(vm) { showConnect = false }
+}
+
+@Composable
+private fun ClaimRoute(vm: DroidViewModel, c: ClaimUi) {
+    val found by vm.found.collectAsState()
+    val scanning by vm.scanning.collectAsState()
+    val link by vm.linkState.collectAsState()
+    val roster by vm.roster.collectAsState()
+    val blips = found.map { f ->
+        Blip(
+            address = f.address,
+            label = f.advert?.personalityName ?: "Droid",
+            detail = f.advert?.let { a -> if (a.pairedWithRemote) "${a.affiliationName}, paired to its remote" else a.affiliationName } ?: "",
+            rssi = f.rssi,
+            claimedName = roster.find(f.address)?.name,
+        )
+    }
+    val view = ClaimView(
+        step = c.step,
+        title = c.target?.advert?.personalityName ?: "Droid",
+        detail = c.target?.advert?.affiliationName ?: "",
+        name = c.name,
+        boltSeated = c.boltSeated,
+    )
+    ClaimScreen(
+        view, blips, scanning, link,
+        ClaimActions(
+            pick = { addr -> found.firstOrNull { it.address == addr }?.let(vm::claimPick) },
+            chirp = vm::claimChirp, flash = vm::claimFlash,
+            confirm = vm::claimConfirm, reject = vm::claimReject, retryLink = vm::claimRetryLink,
+            boltSeated = vm::claimBoltSeated, setName = vm::claimSetName, suggestName = vm::claimSuggestName,
+            save = vm::claimSave, back = vm::claimBack, cancel = vm::claimCancel,
+            rescan = { vm.startScan(continuous = true) },
+        ),
+    )
 }
 
 @Composable
 private fun TopBar(vm: DroidViewModel, onConnect: () -> Unit) {
     val state by vm.linkState.collectAsState()
     val name by vm.connectedName.collectAsState()
+    val roster by vm.roster.collectAsState()
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Droid Repo", style = MaterialTheme.typography.headlineSmall, color = Batuu.Canvas)
@@ -120,18 +174,22 @@ private fun TopBar(vm: DroidViewModel, onConnect: () -> Unit) {
                 )
                 Text(
                     when (state) {
-                        LinkState.DISCONNECTED -> "No droid connected"
-                        LinkState.CONNECTING -> "Connecting"
-                        LinkState.HANDSHAKING -> "Pairing"
+                        LinkState.DISCONNECTED -> roster.active?.let { "${it.name}, not connected" } ?: "No droid claimed yet"
+                        LinkState.CONNECTING -> "Connecting to ${name ?: "droid"}"
+                        LinkState.HANDSHAKING -> "Pairing with ${name ?: "droid"}"
                         LinkState.READY -> name ?: "Connected"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (state == LinkState.READY) Batuu.Verdigris else Batuu.Dust,
+                    maxLines = 1,
                 )
             }
         }
-        if (state == LinkState.DISCONNECTED) PlateButton("Connect", onConnect, tone = Tone.Ochre)
-        else PlateButton("Disconnect", { vm.disconnect() })
+        when {
+            state != LinkState.DISCONNECTED -> PlateButton("Disconnect", { vm.disconnect() })
+            roster.active != null -> PlateButton("Connect", onConnect, tone = Tone.Ochre)
+            else -> PlateButton("Claim a droid", onConnect, tone = Tone.Ochre)
+        }
     }
 }
 
@@ -159,52 +217,134 @@ private fun TabRail(selected: Int, onSelect: (Int) -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Batuu.Edge.copy(alpha = 0.6f)))
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+// ---------------------------------------------------------------- Droids
+
 @Composable
-private fun ConnectDialog(vm: DroidViewModel, onDismiss: () -> Unit) {
+private fun DroidsTab(vm: DroidViewModel, permissionsOk: Boolean, requestPermissions: () -> Unit) {
+    val roster by vm.roster.collectAsState()
     val found by vm.found.collectAsState()
     val scanning by vm.scanning.collectAsState()
-    LaunchedEffect(Unit) { vm.startScan() }
-    Dialog(onDismissRequest = { vm.stopScan(); onDismiss() }) {
-        Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 14.dp, rivets = true).padding(20.dp)) {
-            Text("Find your droid", style = MaterialTheme.typography.headlineSmall, color = Batuu.Canvas)
-            Spacer(Modifier.height(4.dp))
-            Hint("Switch the droid on and its remote off. A droid connected to another phone won't show up.")
-            Spacer(Modifier.height(12.dp))
-            if (scanning) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Lamp(true, Batuu.Ochre, 7.dp)
-                    Text("Listening for droids", style = MaterialTheme.typography.bodyMedium, color = Batuu.Ochre)
+    val state by vm.linkState.collectAsState()
+    var renaming by remember { mutableStateOf<SavedDroid?>(null) }
+    var releasing by remember { mutableStateOf<SavedDroid?>(null) }
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    val nearby = found.map { it.address.uppercase() }.toSet()
+    val claim = { if (permissionsOk) vm.beginClaim() else requestPermissions() }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
+        item {
+            PlateButton("Claim a droid", claim, Modifier.fillMaxWidth(), tone = Tone.Ochre, style = MaterialTheme.typography.titleMedium)
+            if (roster.droids.isEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Hint("No droids yet. Claim one to start driving: the scanner finds it, you fit a restraining bolt, and it joins your lot.")
+            } else {
+                Row(Modifier.padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Hint("Tap a droid to select it. Setup edits the selected droid's calibration.", Modifier.weight(1f))
+                    PlateButton(if (scanning) "Listening" else "Who's nearby?", { if (permissionsOk) vm.startScan() else requestPermissions() }, enabled = !scanning)
                 }
             }
-            found.forEach { d ->
-                Column(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp).plate(Batuu.PanelHi, 8.dp)
-                        .clickable(role = Role.Button) { vm.connect(d); onDismiss() }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                ) {
-                    Text(d.advert?.personalityName ?: "Droid", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
-                    val detail = buildString {
-                        d.advert?.let { append(it.affiliationName); if (it.pairedWithRemote) append(", paired to its remote") }
+        }
+        items(roster.droids.sortedByDescending { it.lastConnectedAt }, key = { it.address }) { d ->
+            val active = roster.activeAddress == d.address
+            val connected = active && state == LinkState.READY
+            val linking = active && (state == LinkState.CONNECTING || state == LinkState.HANDSHAKING)
+            val inRange = d.address.uppercase() in nearby
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                    .plate(if (active) Batuu.PanelHi else Batuu.Panel, 10.dp, outline = if (active) Batuu.Verdigris.copy(alpha = 0.7f) else null)
+                    .clickable(role = Role.Button) {
+                        // Switching the active droid while linked would drop the link, so only do it when idle.
+                        if (state == LinkState.DISCONNECTED) vm.selectDroid(d.address)
+                        expanded = if (expanded == d.address) null else d.address
                     }
-                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = Batuu.Dust)
-                    Text("Signal ${d.rssi} dBm", style = MaterialTheme.typography.bodySmall, color = Batuu.Dust)
+                    .padding(14.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Lamp(connected || linking || inRange, if (connected) Batuu.Verdigris else Batuu.Ochre, 7.dp)
+                    Spacer(Modifier.width(4.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(d.name, style = MaterialTheme.typography.titleLarge, color = Batuu.Canvas)
+                        val kind = listOfNotNull(
+                            PERSONALITIES[d.personality],
+                            d.affiliation.takeIf { it >= 0 }?.let { affiliationName(it) },
+                        ).joinToString(", ")
+                        val status = when {
+                            connected -> "Connected"
+                            linking -> "Connecting"
+                            inRange -> "In range"
+                            else -> null
+                        }
+                        Text(
+                            listOfNotNull(kind.ifBlank { null }, status).joinToString(". "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (connected) Batuu.Verdigris else Batuu.Dust,
+                        )
+                    }
+                    when {
+                        connected || linking -> PlateButton("Disconnect", { vm.disconnect() })
+                        else -> PlateButton("Connect", {
+                            if (!permissionsOk) requestPermissions() else { vm.selectDroid(d.address); vm.connectActive() }
+                        }, tone = if (active) Tone.Ochre else Tone.Metal)
+                    }
                 }
-            }
-            if (!scanning && found.isEmpty()) {
-                Text(
-                    "No droids heard. Android also needs Location switched on to see Bluetooth devices.",
-                    style = MaterialTheme.typography.bodyMedium, color = Batuu.Canvas,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlateButton("Scan again", { vm.startScan() }, tone = Tone.Ochre)
-                if (vm.lastAddress != null) PlateButton("Reconnect last droid", { vm.stopScan(); vm.reconnectLast(); onDismiss() })
-                PlateButton("Close", { vm.stopScan(); onDismiss() })
+                if (expanded == d.address) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Start power ${d.calibration.driveStart} drive, ${d.calibration.domeStart} dome. Volume ${d.calibration.volume}.",
+                        style = MaterialTheme.typography.bodySmall, color = Batuu.Dust,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlateButton("Rename", { renaming = d })
+                        PlateButton("Release", { releasing = d }, tone = Tone.Oxide)
+                    }
+                }
             }
         }
     }
+
+    renaming?.let { d ->
+        var text by remember(d.address) { mutableStateOf(d.name) }
+        Dialog(onDismissRequest = { renaming = null }) {
+            Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 14.dp, rivets = true).padding(20.dp)) {
+                Text("Rename ${d.name}", style = MaterialTheme.typography.titleLarge, color = Batuu.Canvas)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.take(24) }, singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Batuu.Canvas),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth(), colors = fieldColors(), shape = MaterialTheme.shapes.small,
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlateButton("Save name", { vm.renameDroid(d.address, text); renaming = null }, tone = Tone.Ochre, enabled = text.isNotBlank())
+                    PlateButton("Cancel", { renaming = null })
+                }
+            }
+        }
+    }
+
+    releasing?.let { d ->
+        Dialog(onDismissRequest = { releasing = null }) {
+            Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 14.dp, rivets = true).padding(20.dp)) {
+                Text("Release ${d.name}?", style = MaterialTheme.typography.titleLarge, color = Batuu.Canvas)
+                Spacer(Modifier.height(6.dp))
+                Hint("Its calibration is deleted. You can claim it again later.")
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlateButton("Release", { vm.releaseDroid(d.address); releasing = null; expanded = null }, tone = Tone.Oxide)
+                    PlateButton("Keep it", { releasing = null })
+                }
+            }
+        }
+    }
+}
+
+private fun affiliationName(a: Int) = when (a) {
+    in 0..3 -> "Scoundrel"
+    in 4..7 -> "Resistance"
+    in 8..11 -> "First Order"
+    else -> "Unaligned"
 }
 
 // ---------------------------------------------------------------- Drive
@@ -558,6 +698,8 @@ private fun ConsoleTab(vm: DroidViewModel) {
 private fun SetupTab(vm: DroidViewModel) {
     val s by vm.settings.collectAsState()
     val cal by vm.calibration.collectAsState()
+    val roster by vm.roster.collectAsState()
+    val owner = roster.active?.name
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Heading("Sticks")
         Gauge(
@@ -573,7 +715,17 @@ private fun SetupTab(vm: DroidViewModel) {
             vm.updateSettings { it.copy(domePower = v) }
         }
 
-        Heading("Motors")
+        Gauge(
+            "Drive ramp", s.driveRampMs.toFloat(), 0f..1000f, "${s.driveRampMs} ms",
+            hint = "How long the wheels take to reach a new speed. Longer is smoother, shorter is snappier.",
+        ) { v -> vm.updateSettings { it.copy(driveRampMs = v.roundToInt()) } }
+        Gauge("Dome ramp", s.domeRampMs.toFloat(), 0f..1000f, "${s.domeRampMs} ms") { v ->
+            vm.updateSettings { it.copy(domeRampMs = v.roundToInt()) }
+        }
+
+        Heading(if (owner != null) "Motors on $owner" else "Motors")
+        if (owner != null) Hint("Start power and the wiring switches are saved per droid.")
+        Spacer(Modifier.height(4.dp))
         Hint(
             "Below a certain power the motors hum without turning, so the sticks start there instead of at zero. " +
                 "To measure it, hold a button and let go the moment the motor turns. Drive calibration spins " +
@@ -594,16 +746,9 @@ private fun SetupTab(vm: DroidViewModel) {
         Gauge("Dome start power", s.domeStart.toFloat(), 0f..220f, "${s.domeStart}") { v ->
             vm.updateSettings { it.copy(domeStart = v.roundToInt()) }
         }
-        Gauge(
-            "Drive ramp", s.driveRampMs.toFloat(), 0f..1000f, "${s.driveRampMs} ms",
-            hint = "How long the wheels take to reach a new speed. Longer is smoother, shorter is snappier.",
-        ) { v -> vm.updateSettings { it.copy(driveRampMs = v.roundToInt()) } }
-        Gauge("Dome ramp", s.domeRampMs.toFloat(), 0f..1000f, "${s.domeRampMs} ms") { v ->
-            vm.updateSettings { it.copy(domeRampMs = v.roundToInt()) }
-        }
-
-        Heading("Droid")
+        Heading("Connection")
         SwitchRow("Chirp on connect", s.chirpOnConnect) { v -> vm.updateSettings { it.copy(chirpOnConnect = v) } }
+        Heading(if (owner != null) "$owner wiring" else "Droid wiring")
         SwitchRow("Swap left and right wheels", s.swapWheels, "For when turning comes out mirrored.") { v -> vm.updateSettings { it.copy(swapWheels = v) } }
         SwitchRow("Reverse dome direction", s.invertDome) { v -> vm.updateSettings { it.copy(invertDome = v) } }
         SwitchRow("Drive dome as motor 2", s.domeViaMotor2, "Experimental. Try it if the dome ignores the stick.") { v ->
@@ -632,7 +777,7 @@ private fun SetupTab(vm: DroidViewModel) {
 }
 
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+internal fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = Batuu.StoneDeep, unfocusedContainerColor = Batuu.StoneDeep,
     focusedBorderColor = Batuu.Ochre, unfocusedBorderColor = Batuu.Edge,
     cursorColor = Batuu.Ochre, errorBorderColor = Batuu.OxideHi,
