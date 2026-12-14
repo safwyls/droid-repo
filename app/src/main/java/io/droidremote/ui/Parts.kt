@@ -64,8 +64,8 @@ import kotlin.math.roundToInt
 
 /*
  * Controls are vintage keyboard keys (Andor's "big, chunky button" brief): a face that rides on a
- * visible side wall and really travels when pressed. Latching state shows on chrome-ring lamps,
- * the bezel-and-lens lights found all over the original trilogy sets.
+ * visible side wall and really travels when pressed. Latching state shows on chrome-ring lamps
+ * mounted beside the key, as on the original trilogy panels, so a thumb never covers them.
  */
 
 /** Key colourways: face gradient, side wall, edge and legend. */
@@ -231,29 +231,41 @@ fun PlateButton(
     }
 }
 
-/** Selectable tag: a latching key whose lamp lights when it's on. */
+/**
+ * Selectable tag: a latching key with its chrome lamp beside it, so the lamp isn't hidden under
+ * your thumb and the pair wraps together in a list.
+ */
 @Composable
 fun Tag(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    KeyCap(
-        onClick, modifier.semantics { stateDescription = if (selected) "on" else "off" },
-        tone = Tone.Metal, latched = selected, lamp = selected, role = Role.Checkbox, minHeight = 40.dp,
-    ) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = if (selected) Batuu.Canvas else Batuu.Dust)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Lamp(selected, Batuu.Verdigris, 7.dp, Modifier.padding(bottom = 6.dp))
+        Spacer(Modifier.width(5.dp))
+        KeyCap(
+            onClick, Modifier.semantics { stateDescription = if (selected) "on" else "off" },
+            tone = Tone.Metal, latched = selected, role = Role.Checkbox, minHeight = 40.dp,
+        ) {
+            Text(text, style = MaterialTheme.typography.labelMedium, color = if (selected) Batuu.Canvas else Batuu.Dust)
+        }
     }
 }
 
-/** One-of-several choice as a row of latching keys, each with a lamp. */
+/** One-of-several choice: latching keys, each with its lamp to the side. */
 @Composable
 fun <T> Selector(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         options.forEach { (value, label) ->
             val on = value == selected
-            KeyCap(
-                { onSelect(value) },
-                Modifier.weight(1f).semantics { stateDescription = if (on) "selected" else "not selected" },
-                tone = Tone.Metal, latched = on, lamp = on, role = Role.RadioButton,
-            ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) Batuu.Canvas else Batuu.Dust)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                // the key reserves 6dp below for its side wall; lift the lamp to the face's centre
+                Lamp(on, Batuu.Verdigris, 8.dp, Modifier.padding(bottom = 6.dp))
+                Spacer(Modifier.width(6.dp))
+                KeyCap(
+                    { onSelect(value) },
+                    Modifier.weight(1f).semantics { stateDescription = if (on) "selected" else "not selected" },
+                    tone = Tone.Metal, latched = on, role = Role.RadioButton,
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) Batuu.Canvas else Batuu.Dust)
+                }
             }
         }
     }
@@ -384,10 +396,12 @@ fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = Batuu.Dust)
         }
         Spacer(Modifier.width(12.dp))
+        Lamp(checked, Batuu.Verdigris, 8.dp, Modifier.padding(bottom = 6.dp))
+        Spacer(Modifier.width(8.dp))
         KeyCap(
             { onChange(!checked) },
-            Modifier.widthIn(min = 78.dp).semantics { stateDescription = if (checked) "on" else "off" },
-            tone = Tone.Metal, latched = checked, lamp = checked, role = Role.Switch,
+            Modifier.widthIn(min = 72.dp).semantics { stateDescription = if (checked) "on" else "off" },
+            tone = Tone.Metal, latched = checked, role = Role.Switch,
         ) {
             Text(if (checked) "On" else "Off", style = MaterialTheme.typography.labelLarge, color = if (checked) Batuu.Canvas else Batuu.Dust)
         }

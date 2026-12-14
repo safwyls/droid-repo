@@ -431,7 +431,7 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, tank: Boolean)
         }
         Spacer(Modifier.height(10.dp))
         Selector(
-            listOf(MixMode.ARCADE to "One stick drives", MixMode.TANK to "Tank, stick per wheel"),
+            listOf(MixMode.ARCADE to "One stick", MixMode.TANK to "Tank"),
             settings.mix, { m -> vm.updateSettings { it.copy(mix = m) } }, Modifier.fillMaxWidth(),
         )
     }

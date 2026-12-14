@@ -1,6 +1,6 @@
 # Droid Repo (POC)
 
-![Droids, Drive and Setup screens](docs/screens.png)
+![Drive, Droids and Beacons screens](docs/screens.png)
 
 An Android controller for Galaxy's Edge Droid Depot droids, built on community reverse engineering. Kotlin + Jetpack Compose, minSdk 31, no network access, no accounts.
 
@@ -109,7 +109,7 @@ Left stick drives (arcade). Right stick X turns the dome. In tank mode the stick
 
 ## Look
 
-Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor's prop brief: bone keys for sounds, dark keys for everything else, ochre for the main action and oxide for Stop. Each key sits on a visible side wall and travels when pressed. Latching keys (drive mode, settings, lights, tags) stay down with a chrome-ring lamp lit, the bezel-and-lens lights from the original trilogy sets. Panels are rounded sheet metal with slotted screws, on a dusk-stone palette. Type is Big Shoulders Stencil for headings and Archivo Narrow for text, both under the SIL Open Font License, with licenses in `licenses/`.
+Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor's prop brief: bone keys for sounds, dark keys for everything else, ochre for the main action and oxide for Stop. Each key sits on a visible side wall and travels when pressed. Latching keys (tabs, drive mode, settings, beacon tags) stay pressed in, and their chrome-ring lamp, the bezel-and-lens light from the original trilogy sets, sits beside the key so your thumb never covers it. Panels are rounded sheet metal with slotted screws, on a dusk-stone palette. Type is Big Shoulders Stencil for headings and Archivo Narrow for text, both under the SIL Open Font License, with licenses in `licenses/`.
 
 ## Credits
 
