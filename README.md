@@ -6,7 +6,7 @@ An Android controller for Galaxy's Edge Droid Depot droids, built on community r
 
 ## What it does
 
-- **Drive**: two touch sticks (arcade: drive + dome, or tank: one wheel per stick), a big stop button, max-speed limit, motor ramp, plus gamepad support.
+- **Drive**: two touch sticks (arcade: drive + dome, or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support.
 - **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track.
 - **Lights**: R-unit head and accessory LEDs on and off, or handed back to the droid's own animation.
 - **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops) with presets, plus the droid's built-in park-reaction scripts.
@@ -28,7 +28,7 @@ Grab the APK from the latest [release](../../releases) or the build artifacts on
 | `KEY_ALIAS` | `droidrepo` |
 | `KEY_PASSWORD` | key password |
 
-To publish a release, either push a `v*` tag or run the Build workflow by hand (Actions → Build → Run workflow) with a release tag such as `v0.4.0`. Both build, sign and attach the APK to a GitHub release. A manual run creates the tag on the commit it built.
+To publish a release, either push a `v*` tag or run the Build workflow by hand (Actions → Build → Run workflow) with a release tag such as `v0.5.0`. Both build, sign and attach the APK to a GitHub release. A manual run creates the tag on the commit it built.
 
 ## Using it
 
@@ -60,9 +60,9 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 Unit tests check every frame byte-for-byte against the reference implementations (22 tests). Nothing has been run against a droid yet. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
-- **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, flip *Settings → Dome via motor channel 2*.
+- **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
 - **Beacon reactions while connected.** Logging in turns off the droid's own advertising. Whether it still reacts to beacons while connected is unknown, so test beacons with the app disconnected.
-- **Wheel direction.** If arcade turning is mirrored, flip *Swap left/right wheels*.
+- **Wheel direction.** If arcade turning is mirrored, turn on *Setup → Swap left and right wheels*.
 
 ## Droids
 
@@ -91,7 +91,7 @@ In Setup:
 
 ## Motor start power
 
-The droid's motors stall (they hum without turning) below a minimum speed value. The sticks map any movement past the deadzone onto start power → top speed, so there's no dead stretch at the bottom of the stick. To measure start power, open Settings and hold a calibrate button: the speed rises slowly, and letting go when the motor turns saves the value. Routine speeds below start power are raised to it.
+The droid's motors stall (they hum without turning) below a minimum speed value. The sticks map any movement past the deadzone onto start power → top speed, so there's no dead stretch at the bottom of the stick. To measure start power, open Setup and hold a calibrate button: the speed rises slowly, and letting go when the motor turns saves the value. Routine speeds below start power are raised to it.
 
 ## LEDs
 
@@ -109,7 +109,7 @@ Left stick drives (arcade). Right stick X turns the dome. In tank mode the stick
 
 ## Look
 
-Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor's prop brief: bone keys for sounds, dark keys for everything else, ochre for the main action and oxide for Stop. Each key sits on a visible side wall and travels when pressed. Latching keys (tabs, drive mode, settings, beacon tags) stay pressed in, and their chrome-ring lamp, the bezel-and-lens light from the original trilogy sets, sits beside the key so your thumb never covers it. Panels are rounded sheet metal with slotted screws, on a dusk-stone palette. Type is Big Shoulders Stencil for headings and Archivo Narrow for text, both under the SIL Open Font License, with licenses in `licenses/`.
+Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor's prop brief: bone keys for sounds, dark keys for everything else, ochre for the main action and oxide for Stop. Each key sits on a visible side wall and travels when pressed. Latching keys stay pressed in. The open tab is a latched bone key. Drive mode, on/off settings and beacon tags also get a chrome-ring lamp, the bezel-and-lens light from the original trilogy sets, mounted beside the key so your thumb never covers it. Panels are rounded sheet metal with slotted screws, on a dusk-stone palette. Type is Big Shoulders Stencil for headings and Archivo Narrow for text, both under the SIL Open Font License, with licenses in `licenses/`.
 
 ## Credits
 
