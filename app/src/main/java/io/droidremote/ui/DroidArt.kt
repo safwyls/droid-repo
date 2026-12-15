@@ -242,8 +242,12 @@ private fun DrawScope.astromech(b: DroidBuild, lit: Int, art: PartArt?) {
     if (Accessory.DRUMS in b.accessories) drums()
     if (Accessory.TOW_CABLE in b.accessories) towCable()
     skirt(b, art)
+    // The center piece sits in front of the skirt. An owner's body drawing brings its own skirt, so it
+    // goes down before the center piece; the built-in skirt was already drawn above.
+    val ownBody = art?.forSlot(b, Slot.BODY) != null
+    if (ownBody) body(b, art)
     center(b, art)
-    body(b, art)
+    if (!ownBody) body(b, art)
     legs(b, art = art)
     dome(b, art)
     if (Accessory.ARMS in b.accessories) arms(b, art)

@@ -123,6 +123,7 @@ One drawing per shape covers every colorway. In each SVG:
 - a `glass` group is a clear-plastic overlay. For clear colorways (the R3s, the clear A-LT), the body takes the base color and the glass shows at 45% opacity.
 - an optional rect with `id="anchor"` marks the part of the drawing that fills the slot, for example the body without the dome ring drawn above it. Without one, the whole viewBox is used.
 - put markers at the top level, in viewBox units, not inside a transformed group.
+- the viewBox sets the drawing's units. A `width` and `height` on the root, which Inkscape and Illustrator always write, are ignored.
 
 Domes are fitted to the body's width and sit on its top edge. Bodies are fitted to the same width and stand on the skirt line, and a body drawing replaces the built-in skirt. Side legs and center pieces are fitted to their height and stand on the ground. The right leg is the left one mirrored, and so is the right dome arm unless you supply `C-arm-right.svg`. The other extras sit where the built-in ones do.
 

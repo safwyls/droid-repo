@@ -59,7 +59,7 @@ enum class ArtKey(val names: List<String>, val label: String, val place: Place) 
     PILL_UPPER(listOf("R-pill-upper", "R-strip-upper"), "Body detail piece, upper", Place(37f, 63f, 41.2f, 45f, true, false)),
     PILL_LOWER(listOf("R-pill-lower", "R-strip-lower"), "Body detail piece, lower", Place(39.5f, 60.5f, 46f, 50f, true, false)),
     STRIP_LONG(listOf("A-LT-strip-long", "AL7-long"), "A-LT accent strip, long", Place(33f, 51f, 66.5f, 69f, true, false)),
-    STRIP_SHORT(listOf("A-LT-strip-short", "AL7-short"), "A-LT accent strip, short", Place(33f, 46f, 70f, 72.5f, true, false)),
+    STRIP_SHORT(listOf("A-LT-strip-short", "AL7-short"), "A-LT accent strip, short", Place(46.5f, 53f, 70f, 72.3f, true, false)),
     EXTENDER(listOf("extender", "C-AL7-bracket"), "Body extender", Place(31f, 69f, 85f, 94f, true, false));
 
     val fileName: String get() = names.first() + ".svg"

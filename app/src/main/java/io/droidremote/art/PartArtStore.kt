@@ -20,7 +20,14 @@ class ArtPiece(val name: String, val svg: SVG, val marks: ArtMarks)
 fun parsePiece(name: String, text: String): ArtPiece {
     SVG.setInternalEntitiesEnabled(false)
     val marks = ArtMarks.parse(text) ?: error("no size")
-    return ArtPiece(name, SVG.getFromString(text), marks)
+    val svg = SVG.getFromString(text)
+    // The app places each drawing by its viewBox. A width and height on the root (Inkscape and Illustrator
+    // always write them) would otherwise set the drawing's size and ignore the slot it is fitted to.
+    val vb = marks.viewBox
+    svg.setDocumentViewBox(vb.left, vb.top, vb.width, vb.height)
+    svg.setDocumentWidth("100%")
+    svg.setDocumentHeight("100%")
+    return ArtPiece(name, svg, marks)
 }
 
 /** Everything loaded, by lower-case file name without the extension. */
