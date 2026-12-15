@@ -466,7 +466,10 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, tank: Boolean)
                 vm.setDome(x)
             }
         }
-        Gauge("Top speed", settings.maxPower, 0.3f..1f, "${(settings.maxPower * 100).roundToInt()}%") { v ->
+        Gauge(
+            "Top speed", settings.maxPower, 0f..1f, "${(settings.maxPower * 100).roundToInt()}%",
+            hint = "Applies to the sticks and to routines. 0% is start power, the slowest it will move.",
+        ) { v ->
             vm.updateSettings { it.copy(maxPower = v) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -788,7 +791,7 @@ private fun SetupTab(vm: DroidViewModel) {
             if (s.expo < 0.05f) "Linear" else "${(s.expo * 100).roundToInt()}% curve",
             hint = "More curve gives finer control near the bottom of the stick.",
         ) { v -> vm.updateSettings { it.copy(expo = v) } }
-        Gauge("Dome top speed", s.domePower, 0.3f..1f, "${(s.domePower * 100).roundToInt()}%") { v ->
+        Gauge("Dome top speed", s.domePower, 0f..1f, "${(s.domePower * 100).roundToInt()}%", hint = "0% is the dome's start power.") { v ->
             vm.updateSettings { it.copy(domePower = v) }
         }
 

@@ -154,6 +154,14 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         _roster.value.active?.let { applyCalibration(it.calibration) }
+        if (!prefs.contains("top_from_start")) {
+            // 0.6 and earlier measured top speed from zero; keep the same absolute speed on the new scale.
+            val s = _settings.value
+            if (prefs.contains("max_power") || prefs.contains("dome_power")) updateSettings {
+                it.copy(maxPower = SpeedCurve.migrateTop(s.maxPower, s.driveStart), domePower = SpeedCurve.migrateTop(s.domePower, s.domeStart))
+            }
+            prefs.edit { putBoolean("top_from_start", true) }
+        }
         applyLinkSettings(_settings.value)
         link.onReady = {
             link.send(Frames.volume(_volume.value))
@@ -513,16 +521,16 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
             if (link.state.value != LinkState.READY) continue
             val s = _settings.value
             val cal = _calibration.value
-            val driveTop = (255 * s.maxPower).roundToInt()
-            val domeTop = (255 * s.domePower).roundToInt()
+            val driveTop = SpeedCurve.top(s.driveStart, s.maxPower)
+            val domeTop = SpeedCurve.top(s.domeStart, s.domePower)
             val targets = when {
                 // Drive calibration spins in place so the droid stays where it is.
                 cal?.first == CalTarget.DRIVE -> intArrayOf(cal.second, -cal.second, 0)
                 cal?.first == CalTarget.DOME -> intArrayOf(0, 0, cal.second)
                 _routineRunning.value != null -> intArrayOf(
-                    SpeedCurve.floor(routineLeft, s.driveStart),
-                    SpeedCurve.floor(routineRight, s.driveStart),
-                    SpeedCurve.floor(routineDome, s.domeStart),
+                    SpeedCurve.cap(SpeedCurve.floor(routineLeft, s.driveStart), driveTop),
+                    SpeedCurve.cap(SpeedCurve.floor(routineRight, s.driveStart), driveTop),
+                    SpeedCurve.cap(SpeedCurve.floor(routineDome, s.domeStart), domeTop),
                 )
                 else -> intArrayOf(
                     SpeedCurve.map(manualLeft, s.driveStart, driveTop, s.deadzone, s.expo),

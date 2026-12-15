@@ -53,4 +53,28 @@ class SpeedCurveTest {
         assertEquals(125, squared)
         assertEquals(200, SpeedCurve.map(1f, 100, 200, expo = 1f))
     }
+
+    @Test fun everyTopSettingChangesFullStick() {
+        // The old scale (255 x slider) gave the same speed for every setting below start power.
+        val start = 160
+        val outs = (0..10).map { SpeedCurve.map(1f, start, SpeedCurve.top(start, it / 10f)) }
+        assertEquals(start, outs.first())
+        assertEquals(255, outs.last())
+        assertEquals(outs.distinct(), outs)
+        assertEquals(outs.sorted(), outs)
+    }
+
+    @Test fun oldTopSettingKeepsItsSpeed() {
+        val start = 120
+        val p = SpeedCurve.migrateTop(0.8f, start)
+        assertEquals(204, SpeedCurve.top(start, p))
+        assertEquals(0f, SpeedCurve.migrateTop(0.3f, start), 0f) // was below start power, so it ran at start power
+        assertEquals(1f, SpeedCurve.migrateTop(1f, start), 0f)
+    }
+
+    @Test fun routinesAreCapped() {
+        assertEquals(180, SpeedCurve.cap(255, 180))
+        assertEquals(-180, SpeedCurve.cap(-255, 180))
+        assertEquals(100, SpeedCurve.cap(100, 180))
+    }
 }

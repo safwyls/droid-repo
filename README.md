@@ -58,7 +58,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## How sure each part is
 
-Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (50 tests). Nothing has been run against a droid yet. These parts are the least certain:
+Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (53 tests). Nothing has been run against a droid yet. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
 - **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
@@ -109,7 +109,7 @@ In Setup:
 - **Deadzone (0–30%):** stick travel ignored around centre. The dashed ring on each dial shows it.
 - **Response:** linear, or curved for finer control just above start power.
 - **Start power:** the minimum that actually turns each motor, set by calibration and saved per droid.
-- **Top speed:** the maximum.
+- **Top speed (Drive tab) and dome top speed:** measured from start power, so 0% is the slowest the motor turns and 100% is full. Routines are held to it too.
 - **Drive ramp and dome ramp:** the motor ramp sent with each command, set separately.
 
 ## Motor start power

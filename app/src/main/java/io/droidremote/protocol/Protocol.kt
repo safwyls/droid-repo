@@ -321,6 +321,27 @@ object SpeedCurve {
         return (if (v < 0) -1 else 1) * kotlin.math.round(out).toInt()
     }
 
+    /**
+     * Top speed as a fraction of the usable range: 0 is start power (the slowest the motor turns), 1 is full.
+     * Measured from start power, so every position of the slider changes how fast the droid goes.
+     */
+    fun top(start: Int, fraction: Float): Int {
+        val lo = start.coerceIn(0, 255)
+        return kotlin.math.round(lo + (255 - lo) * fraction.coerceIn(0f, 1f)).toInt()
+    }
+
+    /**
+     * Earlier versions stored top speed as a fraction of 255, which did nothing below start power.
+     * Convert it to the same absolute speed on the new scale.
+     */
+    fun migrateTop(old: Float, start: Int): Float {
+        val lo = start.coerceIn(0, 254)
+        return ((255 * old - lo) / (255 - lo)).coerceIn(0f, 1f)
+    }
+
+    /** Hold a routine speed to [top], keeping its sign. */
+    fun cap(speed: Int, top: Int): Int = if (speed < 0) -minOf(-speed, top) else minOf(speed, top)
+
     /** Raise a non-zero routine speed to at least [start] so routines don't stall either. */
     fun floor(speed: Int, start: Int): Int =
         if (speed == 0) 0 else (if (speed < 0) -1 else 1) * maxOf(kotlin.math.abs(speed), start).coerceAtMost(255)
