@@ -410,32 +410,35 @@ private fun affiliationName(a: Int) = when (a) {
 @Composable
 private fun DriveTab(vm: DroidViewModel) {
     val settings by vm.settings.collectAsState()
-    val tank = settings.mix == MixMode.TANK
+    val mix = settings.mix
+    val domeStick = mix.domeOnOwnStick
     val dz = settings.deadzone
     BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
         val landscape = maxWidth > maxHeight
         val left: @Composable (Modifier) -> Unit = { m ->
-            LabeledDial(m, if (tank) "Left wheel" else "Drive", landscape) { dm ->
-                if (tank) Joystick(dm, StickAxes.Y_ONLY, "Left wheel", dz) { _, y -> vm.setTank(y, null) }
-                else Joystick(dm, StickAxes.BOTH, "Drive", dz) { x, y -> vm.setArcade(x, y) }
+            when (mix) {
+                MixMode.ARCADE -> LabeledDial(m, "Drive", landscape) { dm -> Joystick(dm, StickAxes.BOTH, "Drive", dz) { x, y -> vm.setArcade(x, y) } }
+                MixMode.SPLIT -> LabeledDial(m, "Forward / back", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Forward and back", dz) { _, y -> vm.setSplit(y, null) } }
+                MixMode.TANK -> LabeledDial(m, "Left wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Left wheel", dz) { _, y -> vm.setTank(y, null) } }
             }
         }
         val right: @Composable (Modifier) -> Unit = { m ->
-            LabeledDial(m, if (tank) "Right wheel" else "Dome", landscape) { dm ->
-                if (tank) Joystick(dm, StickAxes.Y_ONLY, "Right wheel", dz) { _, y -> vm.setTank(null, y) }
-                else Joystick(dm, StickAxes.X_ONLY, "Dome", dz) { x, _ -> vm.setDome(x) }
+            when (mix) {
+                MixMode.ARCADE -> LabeledDial(m, "Dome", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Dome", dz) { x, _ -> vm.setDome(x) } }
+                MixMode.SPLIT -> LabeledDial(m, "Steer", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Steer", dz) { x, _ -> vm.setSplit(null, x) } }
+                MixMode.TANK -> LabeledDial(m, "Right wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Right wheel", dz) { _, y -> vm.setTank(null, y) } }
             }
         }
         if (landscape) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 left(Modifier.weight(1f))
-                DriveControls(vm, Modifier.weight(1.1f).fillMaxHeight().padding(horizontal = 14.dp), tank)
+                DriveControls(vm, Modifier.weight(1.1f).fillMaxHeight().padding(horizontal = 14.dp), domeStick)
                 right(Modifier.weight(1f))
             }
-        } else if (tank) {
-            // Portrait, tank: the dome stick lives in the controls, so they fill the top and the wheel sticks sit at the bottom.
+        } else if (domeStick) {
+            // Portrait, split or tank: the dome stick lives in the controls, so they fill the top and the drive sticks sit at the bottom.
             Column(Modifier.fillMaxSize()) {
-                DriveControls(vm, Modifier.weight(1f).fillMaxWidth(), tank)
+                DriveControls(vm, Modifier.weight(1f).fillMaxWidth(), domeStick)
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                     left(Modifier.weight(1f))
                     Spacer(Modifier.width(14.dp))
@@ -446,7 +449,7 @@ private fun DriveTab(vm: DroidViewModel) {
             // Portrait, one stick: sticks right under the controls, spare room below. The sticks are measured
             // first, so on a short screen the controls scroll rather than push them off.
             Column(Modifier.fillMaxSize()) {
-                DriveControls(vm, Modifier.weight(1f, fill = false).fillMaxWidth(), tank)
+                DriveControls(vm, Modifier.weight(1f, fill = false).fillMaxWidth(), domeStick)
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     left(Modifier.weight(1f))
                     Spacer(Modifier.width(14.dp))
@@ -477,13 +480,13 @@ private fun LabeledDial(modifier: Modifier, label: String, landscape: Boolean, d
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DriveControls(vm: DroidViewModel, modifier: Modifier, tank: Boolean) {
+private fun DriveControls(vm: DroidViewModel, modifier: Modifier, domeStick: Boolean) {
     val settings by vm.settings.collectAsState()
     val routine by vm.routineRunning.collectAsState()
     Column(modifier.verticalScroll(rememberScrollState())) {
         StopPlate(if (routine != null) "Stop $routine" else "Stop", { vm.emergencyStop() }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
-        if (tank) {
+        if (domeStick) {
             Text("Dome", style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
             Joystick(Modifier.widthIn(max = 150.dp).align(Alignment.CenterHorizontally), StickAxes.X_ONLY, "Dome", settings.deadzone) { x, _ ->
                 vm.setDome(x)
@@ -504,7 +507,7 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, tank: Boolean)
         }
         Spacer(Modifier.height(10.dp))
         Selector(
-            listOf(MixMode.ARCADE to "One stick", MixMode.TANK to "Tank"),
+            listOf(MixMode.ARCADE to "One stick", MixMode.SPLIT to "Split", MixMode.TANK to "Tank"),
             settings.mix, { m -> vm.updateSettings { it.copy(mix = m) } }, Modifier.fillMaxWidth(),
         )
     }
@@ -982,9 +985,9 @@ private fun SetupTab(vm: DroidViewModel) {
         Heading("Gamepad")
         Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
             listOf(
-                "Left stick" to "Drive",
-                "Right stick" to "Dome (in tank mode, the right wheel)",
-                "Triggers" to "Dome in tank mode",
+                "Left stick" to "Drive (split: forward and back; tank: left wheel)",
+                "Right stick" to "Dome (split: steering; tank: right wheel)",
+                "Triggers" to "Dome in split and tank modes",
                 "A, B, X, Y" to "Chatter, scared, resistance, happy",
                 "L1" to "Stop everything",
                 "R1" to "Center dome",

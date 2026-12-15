@@ -50,7 +50,15 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
-enum class MixMode { ARCADE, TANK }
+/**
+ * How the sticks drive. ARCADE: one stick drives, the other turns the dome. SPLIT: one stick for
+ * forward and back, the other for steering. TANK: one stick per wheel. Split and tank put the dome on its own small stick.
+ */
+enum class MixMode {
+    ARCADE, SPLIT, TANK;
+
+    val domeOnOwnStick: Boolean get() = this != ARCADE
+}
 
 data class Settings(
     val maxPower: Float = 0.8f,
@@ -524,6 +532,16 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         if (right != null) manualRight = right.coerceIn(-1f, 1f)
     }
 
+    @Volatile private var splitThrottle = 0f
+    @Volatile private var splitTurn = 0f
+
+    /** Split input: throttle from one stick, turn from the other; null leaves that one unchanged. */
+    fun setSplit(throttle: Float?, turn: Float?) {
+        if (throttle != null) splitThrottle = throttle.coerceIn(-1f, 1f)
+        if (turn != null) splitTurn = turn.coerceIn(-1f, 1f)
+        setArcade(splitTurn, splitThrottle)
+    }
+
     fun setDome(x: Float) { manualDome = x.coerceIn(-1f, 1f) }
 
     private var nudgeJob: Job? = null
@@ -637,6 +655,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     /** Zero every motor in both directions, no ramp. */
     private suspend fun stopAllNow() {
         manualLeft = 0f; manualRight = 0f; manualDome = 0f
+        splitThrottle = 0f; splitTurn = 0f
         routineLeft = 0; routineRight = 0; routineDome = 0
         if (link.state.value != LinkState.READY) return
         for (m in listOf(Motor.LEFT, Motor.RIGHT, Motor.HEAD)) for (d in Direction.entries) {
@@ -846,12 +865,15 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- gamepad ----------------
 
     fun onGamepadSticks(lx: Float, ly: Float, rx: Float, ry: Float) {
-        if (_settings.value.mix == MixMode.TANK) setTank(-ly, -ry) else setArcade(lx, -ly)
-        if (_settings.value.mix == MixMode.ARCADE) setDome(rx)
+        when (_settings.value.mix) {
+            MixMode.ARCADE -> { setArcade(lx, -ly); setDome(rx) }
+            MixMode.SPLIT -> setSplit(-ly, rx)
+            MixMode.TANK -> setTank(-ly, -ry)
+        }
     }
 
     fun onGamepadTriggers(l2: Float, r2: Float) {
-        if (_settings.value.mix == MixMode.TANK) setDome(r2 - l2)
+        if (_settings.value.mix.domeOnOwnStick) setDome(r2 - l2)
     }
 
     override fun onCleared() {

@@ -6,7 +6,7 @@ An Android controller for Galaxy's Edge Droid Depot droids, built on community r
 
 ## What it does
 
-- **Drive**: two touch sticks (arcade: drive + dome, or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support.
+- **Drive**: two touch sticks (one stick: drive + dome; split: forward/back + steering; or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support.
 - **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track.
 - **Build sheet**: pick the droid's line, part shapes, colors and accessories, and the app draws it to match.
 - **Lights**: dome and accessory lights on and off from keys, or handed back to the droid's own animation. A light check finds which lights each dome shows, and where. Above the keys, tap the drawn droid to turn its dome, play a sound or light its jets and blasters.
@@ -177,7 +177,7 @@ Accessory LEDs (mask 8/16) are in the accessory port and need the jet or blaster
 
 ## Gamepad
 
-Left stick drives (arcade). Right stick X turns the dome. In tank mode the sticks are wheels and the triggers turn the dome. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume, Start runs the routine, Select stops it.
+Left stick drives (one stick). Right stick X turns the dome. In split mode the left stick's Y is forward/back, the right stick's X steers, and the triggers turn the dome. In tank mode the sticks are wheels and the triggers turn the dome. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume, Start runs the routine, Select stops it.
 
 ## Next steps
 
