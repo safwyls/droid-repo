@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -231,41 +232,39 @@ fun PlateButton(
     }
 }
 
+/** One-of-several choice in a single row: latching keys, each with its lamp to the side. */
+@Composable
+fun <T> Selector(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, modifier: Modifier = Modifier) =
+    ChoiceGrid(options, selected, onSelect, columns = options.size, modifier = modifier)
+
 /**
- * Selectable tag: a latching key with its chrome lamp beside it, so the lamp isn't hidden under
- * your thumb and the pair wraps together in a list.
+ * One-of-many choice as a grid of equal cells, lamp then key in each, so the lamps line up in columns
+ * like an indicator panel. A short last row keeps the same cell width. [selected] null lights nothing.
  */
 @Composable
-fun Tag(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Lamp(selected, Batuu.Verdigris, 7.dp, Modifier.padding(bottom = 6.dp))
-        Spacer(Modifier.width(5.dp))
-        KeyCap(
-            onClick, Modifier.semantics { stateDescription = if (selected) "on" else "off" },
-            tone = Tone.Metal, latched = selected, role = Role.Checkbox, minHeight = 40.dp,
-        ) {
-            Text(text, style = MaterialTheme.typography.labelMedium, color = if (selected) Batuu.Canvas else Batuu.Dust)
-        }
-    }
-}
-
-/** One-of-several choice: latching keys, each with its lamp to the side. */
-@Composable
-fun <T> Selector(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                // the key reserves 6dp below for its side wall; lift the lamp to the face's centre
-                Lamp(on, Batuu.Verdigris, 8.dp, Modifier.padding(bottom = 6.dp))
-                Spacer(Modifier.width(6.dp))
-                KeyCap(
-                    { onSelect(value) },
-                    Modifier.weight(1f).semantics { stateDescription = if (on) "selected" else "not selected" },
-                    tone = Tone.Metal, latched = on, role = Role.RadioButton,
-                ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) Batuu.Canvas else Batuu.Dust)
+fun <T> ChoiceGrid(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, columns: Int, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (value, label) ->
+                    val on = value == selected
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        // the key reserves 6dp below for its side wall; lift the lamp to the face's centre
+                        Lamp(on, Batuu.Verdigris, 8.dp, Modifier.padding(bottom = 6.dp))
+                        Spacer(Modifier.width(6.dp))
+                        KeyCap(
+                            { onSelect(value) },
+                            Modifier.weight(1f).semantics { stateDescription = if (on) "selected" else "not selected" },
+                            tone = Tone.Metal, latched = on, role = Role.RadioButton,
+                        ) {
+                            Text(
+                                label, style = MaterialTheme.typography.labelLarge, color = if (on) Batuu.Canvas else Batuu.Dust,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

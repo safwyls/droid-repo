@@ -743,9 +743,9 @@ private fun RoutinesTab(vm: DroidViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Hint("Load a preset or write your own. Start on a gamepad runs whatever is here.")
         Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PRESET_ROUTINES.forEach { (name, body) -> PlateButton(name, { vm.setRoutineText(body) }) }
-        }
+        // The lamp marks the preset that's loaded, until the text is edited.
+        val loaded = PRESET_ROUTINES.entries.firstOrNull { it.value == text }?.key
+        ChoiceGrid(PRESET_ROUTINES.keys.map { it to it }, loaded, { vm.setRoutineText(PRESET_ROUTINES.getValue(it)) }, columns = 2)
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = text,
@@ -767,9 +767,9 @@ private fun RoutinesTab(vm: DroidViewModel) {
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlateButton("Run", { vm.runRoutine() }, tone = Tone.Ochre, enabled = parsed.ok && running == null)
-            PlateButton("Stop", { vm.stopRoutine() }, tone = Tone.Oxide, enabled = running != null)
-            PlateButton(if (showHelp) "Hide commands" else "Show commands", { showHelp = !showHelp })
+            PlateButton("Run", { vm.runRoutine() }, Modifier.weight(1f), tone = Tone.Ochre, enabled = parsed.ok && running == null, center = true)
+            PlateButton("Stop", { vm.stopRoutine() }, Modifier.weight(1f), tone = Tone.Oxide, enabled = running != null, center = true)
+            PlateButton(if (showHelp) "Hide help" else "Commands", { showHelp = !showHelp }, Modifier.weight(1f), center = true)
         }
         if (showHelp) {
             Text(
@@ -784,9 +784,9 @@ private fun RoutinesTab(vm: DroidViewModel) {
 }
 
 /**
- * The droid's built-in reactions. They run inside the droid, so the app can't tell in advance whether one
- * rolls the wheels. It asks after each one plays unparked, and only those seen to stay put run while parked.
- * Lamp beside each key: green, stays put; red, moves; dark, not seen yet.
+ * The droid's built-in reactions, as a list: lamp, name, what the owner has seen it do, and a Play key.
+ * They run inside the droid, so the app can't tell in advance whether one rolls the wheels. It asks,
+ * in the reaction's own row, after it plays unparked; only those seen to stay put play while parked.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -798,39 +798,49 @@ internal fun StoredScripts(vm: DroidViewModel) {
     val seen = active?.scriptMoves.orEmpty()
     Heading("Stored on the droid")
     Hint(
-        if (parked) "Parked, so only reactions you've seen stay put can play. Routines that only turn the dome and play sounds, like Shelf chatter, work too."
-        else "The droid's own reactions, the same ones it plays near beacons in the park. After one plays, say whether the wheels moved, so the ones that stay put can play while it's parked.",
+        if (parked) "Parked, so only reactions seen to stay put can play. Routines that only turn the dome and play sounds, like Shelf chatter, work too."
+        else "The droid's own reactions, the same ones it plays near beacons in the park. After one plays, say whether the wheels moved.",
     )
-    val askId = ask
-    if (askId != null && !parked) {
-        val label = SAFE_SCRIPTS.firstOrNull { it.first == askId }?.second ?: "script $askId"
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp).plate(Batuu.Panel, 10.dp, outline = Batuu.Ochre.copy(alpha = 0.6f)).padding(12.dp)) {
-            Text("Did the wheels move during $label?", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
-            Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlateButton("Stayed put", { vm.markScript(askId, false) }, tone = Tone.Bone)
-                PlateButton("Wheels moved", { vm.markScript(askId, true) }, tone = Tone.Bone)
-                PlateButton("Not sure", vm::dismissScriptAsk)
-            }
-        }
-    }
     Spacer(Modifier.height(8.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SAFE_SCRIPTS.forEach { (id, label) ->
+    Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 10.dp).padding(horizontal = 12.dp, vertical = 4.dp)) {
+        SAFE_SCRIPTS.forEachIndexed { i, (id, label) ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Batuu.Edge.copy(alpha = 0.5f)))
             // the connect chirp plays on every connect, so it counts as staying put unless marked otherwise
             val moves = seen[id] ?: if (id == 0x11) false else null
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Lamp(moves != null, if (moves == false) Batuu.Verdigris else Batuu.Oxide, 7.dp, Modifier.padding(bottom = 6.dp))
-                Spacer(Modifier.width(5.dp))
-                PlateButton(label, { vm.runScript(id) }, enabled = !parked || moves == false)
+            val playable = !parked || moves == false
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Lamp(moves != null, if (moves == false) Batuu.Verdigris else Batuu.Oxide, 7.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.bodyLarge, color = if (playable) Batuu.Canvas else Batuu.Dust)
+                    Text(
+                        when {
+                            moves == false -> "Stays put"
+                            parked -> if (moves == true) "Moves the wheels, held while parked" else "Not checked, held while parked"
+                            moves == true -> "Moves the wheels"
+                            else -> "Not checked yet"
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = Batuu.Dust,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                PlateButton("Play", { vm.runScript(id) }, enabled = playable, center = true)
+            }
+            if (ask == id && !parked) {
+                Column(Modifier.fillMaxWidth().padding(start = 17.dp, bottom = 10.dp)) {
+                    Text("Did the wheels move?", style = MaterialTheme.typography.titleSmall, color = Batuu.Ochre)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlateButton("Stayed put", { vm.markScript(id, false) }, Modifier.weight(1f), tone = Tone.Bone, center = true)
+                        PlateButton("Moved", { vm.markScript(id, true) }, Modifier.weight(1f), tone = Tone.Bone, center = true)
+                        PlateButton("Not sure", vm::dismissScriptAsk, Modifier.weight(1f), center = true)
+                    }
+                }
             }
         }
     }
     if (seen.isNotEmpty()) {
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Hint("Green stays put, red moves the wheels.", Modifier.weight(1f))
-            PlateButton("Forget answers", { seen.keys.forEach { vm.markScript(it, null) } })
-        }
+        PlateButton("Forget answers", { seen.keys.forEach { vm.markScript(it, null) } }, Modifier.padding(top = 8.dp))
     }
 }
 
@@ -878,9 +888,8 @@ private fun BeaconsTab(vm: DroidViewModel) {
             }
         }
         Heading("Location")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Beacons.LOCATIONS.forEach { (id, label) -> Tag(label, location == id, { location = id }) }
-        }
+        Spacer(Modifier.height(4.dp))
+        ChoiceGrid(Beacons.LOCATIONS.toList(), location, { location = it }, columns = 2)
         Gauge("React at most every", minutes, 1f..19f, "${minutes.roundToInt()} min", steps = 17) { minutes = it }
         Gauge("Only react closer than", rssi, 20f..80f, "-${rssi.roundToInt()} dBm",
             hint = "Lower numbers mean the droid has to be nearer.") { rssi = it }
@@ -888,11 +897,9 @@ private fun BeaconsTab(vm: DroidViewModel) {
         Heading("Another droid")
         Hint("Pretend a different droid is nearby.")
         Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PERSONALITIES.forEach { (id, label) -> Tag(label, personality == id, { personality = id }) }
-        }
-        Spacer(Modifier.height(10.dp))
-        Selector(listOf(1 to "Scoundrel", 5 to "Resistance", 9 to "First Order"), affiliation, { affiliation = it }, Modifier.fillMaxWidth())
+        ChoiceGrid(PERSONALITIES.toList(), personality, { personality = it }, columns = 3)
+        Text("Affiliation", Modifier.padding(top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = Batuu.Canvas)
+        ChoiceGrid(listOf(1 to "Scoundrel", 5 to "Resistance", 9 to "First Order"), affiliation, { affiliation = it }, columns = 3)
         Spacer(Modifier.height(10.dp))
         PlateButton("Broadcast droid", { vm.startDroidBeacon(personality, affiliation) }, tone = Tone.Ochre)
         Spacer(Modifier.height(12.dp))

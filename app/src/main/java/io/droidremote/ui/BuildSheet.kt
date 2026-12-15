@@ -32,8 +32,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,7 +94,6 @@ fun BuildStage(build: DroidBuild, onChange: (DroidBuild) -> Unit, name: String, 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BuildSheet(build: DroidBuild, onChange: (DroidBuild) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -111,9 +108,7 @@ fun BuildSheet(build: DroidBuild, onChange: (DroidBuild) -> Unit, modifier: Modi
 
         if (build.line.astromech) {
             SlotBlock(Slot.DOME, build, onChange) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DomeStyle.entries.forEach { d -> Tag(d.label, build.domeStyle == d, { onChange(build.copy(domeStyle = d)) }) }
-                }
+                ChoiceGrid(DomeStyle.entries.map { it to it.label }, build.domeStyle, { onChange(build.copy(domeStyle = it)) }, columns = 3)
                 PaintRow("Color", build.dome.main) { onChange(build.copy(dome = build.dome.copy(main = it))) }
                 PaintRow(if (PartColors[build.dome.main].clear) "Base" else "Trim", build.dome.trim) { onChange(build.copy(dome = build.dome.copy(trim = it))) }
             }
