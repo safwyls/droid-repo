@@ -149,6 +149,21 @@ val PRESET_ROUTINES = linkedMapOf(
         dome center
         sound 2
     """.trimIndent(),
+    "Shelf chatter" to """
+        # dome, chirps and lights only, so it plays while parked
+        sound 1
+        dome left 180 300
+        dome right 180 600
+        dome center
+        leds manual 7
+        led on 7
+        wait 300
+        led off 7
+        sound 2
+        dome right 120 400
+        dome center
+        leds auto
+    """.trimIndent(),
     "Happy wiggle" to """
         volume 24
         sound 2

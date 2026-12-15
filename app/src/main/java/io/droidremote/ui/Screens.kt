@@ -779,11 +779,57 @@ private fun RoutinesTab(vm: DroidViewModel) {
                 modifier = Modifier.padding(top = 10.dp).fillMaxWidth().plate(Batuu.StoneDeep, 8.dp).padding(12.dp),
             )
         }
-        Heading("Stored on the droid")
-        Hint("The droid's own reactions, the same ones it plays near beacons in the park.")
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SAFE_SCRIPTS.forEach { (id, label) -> PlateButton(label, { vm.runScript(id) }) }
+        StoredScripts(vm)
+    }
+}
+
+/**
+ * The droid's built-in reactions. They run inside the droid, so the app can't tell in advance whether one
+ * rolls the wheels. It asks after each one plays unparked, and only those seen to stay put run while parked.
+ * Lamp beside each key: green, stays put; red, moves; dark, not seen yet.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun StoredScripts(vm: DroidViewModel) {
+    val roster by vm.roster.collectAsState()
+    val ask by vm.scriptAsk.collectAsState()
+    val active = roster.active
+    val parked = active?.parked == true
+    val seen = active?.scriptMoves.orEmpty()
+    Heading("Stored on the droid")
+    Hint(
+        if (parked) "Parked, so only reactions you've seen stay put can play. Routines that only turn the dome and play sounds, like Shelf chatter, work too."
+        else "The droid's own reactions, the same ones it plays near beacons in the park. After one plays, say whether the wheels moved, so the ones that stay put can play while it's parked.",
+    )
+    val askId = ask
+    if (askId != null && !parked) {
+        val label = SAFE_SCRIPTS.firstOrNull { it.first == askId }?.second ?: "script $askId"
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).plate(Batuu.Panel, 10.dp, outline = Batuu.Ochre.copy(alpha = 0.6f)).padding(12.dp)) {
+            Text("Did the wheels move during $label?", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlateButton("Stayed put", { vm.markScript(askId, false) }, tone = Tone.Bone)
+                PlateButton("Wheels moved", { vm.markScript(askId, true) }, tone = Tone.Bone)
+                PlateButton("Not sure", vm::dismissScriptAsk)
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SAFE_SCRIPTS.forEach { (id, label) ->
+            // the connect chirp plays on every connect, so it counts as staying put unless marked otherwise
+            val moves = seen[id] ?: if (id == 0x11) false else null
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Lamp(moves != null, if (moves == false) Batuu.Verdigris else Batuu.Oxide, 7.dp, Modifier.padding(bottom = 6.dp))
+                Spacer(Modifier.width(5.dp))
+                PlateButton(label, { vm.runScript(id) }, enabled = !parked || moves == false)
+            }
+        }
+    }
+    if (seen.isNotEmpty()) {
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Hint("Green stays put, red moves the wheels.", Modifier.weight(1f))
+            PlateButton("Forget answers", { seen.keys.forEach { vm.markScript(it, null) } })
         }
     }
 }

@@ -194,7 +194,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     init {
         _roster.value.active?.let { applyCalibration(it.calibration) }
         link.gate = { f ->
-            val held = isParked() && Parking.blocks(f)
+            val held = isParked() && Parking.blocks(f, _roster.value.active?.stillScripts.orEmpty())
             if (held) log("Held: ${_roster.value.active?.name ?: "the droid"} is parked")
             !held
         }
@@ -730,7 +730,31 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         fire(Frames.enableHeadLeds(0xFF))
     }
 
-    fun runScript(id: Int) = fire(Frames.script(id))
+    /** A script that just played unparked, waiting for the owner to say whether the wheels moved. */
+    private val _scriptAsk = MutableStateFlow<Int?>(null)
+    val scriptAsk: StateFlow<Int?> = _scriptAsk
+
+    fun runScript(id: Int) {
+        val a = _roster.value.active
+        if (isParked() && id !in a?.stillScripts.orEmpty()) {
+            log("Held: ${a?.name ?: "the droid"} is parked. Run it unparked once and say whether the wheels move.")
+            return
+        }
+        fire(Frames.script(id))
+        // Learn from scripts played with the wheels free; one already known needs no question.
+        if (!isParked() && link.state.value == LinkState.READY && a != null && id !in a.scriptMoves) _scriptAsk.value = id
+    }
+
+    /** The owner's answer for [id]: [moved] true if the wheels turned. Null forgets it. */
+    fun markScript(id: Int, moved: Boolean?) {
+        _scriptAsk.value = null
+        val a = _roster.value.active ?: return
+        saveRoster(_roster.value.update(a.address) { d ->
+            d.copy(scriptMoves = if (moved == null) d.scriptMoves - id else d.scriptMoves + (id to moved))
+        })
+    }
+
+    fun dismissScriptAsk() { _scriptAsk.value = null }
 
     // ---------------- dome light check ----------------
 

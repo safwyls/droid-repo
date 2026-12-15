@@ -28,7 +28,15 @@ data class SavedDroid(
     val build: DroidBuild? = null,
     /** Parked: the wheels are locked so it can sit on a shelf. Kept per droid, across restarts. */
     val parked: Boolean = false,
+    /**
+     * What the owner saw each built-in script do: true, the wheels moved; false, it stayed put.
+     * Only scripts that stayed put run while parked. Kept per droid, since reactions differ by chip.
+     */
+    val scriptMoves: Map<Int, Boolean> = emptyMap(),
 ) {
+    /** Scripts seen to stay put, so they can run while parked. */
+    val stillScripts: Set<Int> get() = scriptMoves.filterValues { !it }.keys
+
     /** The saved build, or a stand-in guessed from its personality chip. */
     val buildOrGuess: DroidBuild get() = build ?: DroidBuild.forPersonality(personality)
 }
@@ -67,6 +75,7 @@ object RosterCodec {
                     put("claimedAt", d.claimedAt)
                     put("lastConnectedAt", d.lastConnectedAt)
                     if (d.parked) put("parked", true)
+                    if (d.scriptMoves.isNotEmpty()) put("scriptMoves", JSONObject().apply { d.scriptMoves.forEach { (id, m) -> put(id.toString(), m) } })
                     put("calibration", JSONObject().apply {
                         val c = d.calibration
                         put("driveStart", c.driveStart); put("domeStart", c.domeStart)
@@ -98,6 +107,9 @@ object RosterCodec {
                     claimedAt = d.optLong("claimedAt", 0L),
                     lastConnectedAt = d.optLong("lastConnectedAt", 0L),
                     parked = d.optBoolean("parked", false),
+                    scriptMoves = d.optJSONObject("scriptMoves")?.let { o ->
+                        o.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to o.optBoolean(k) } }.toMap()
+                    } ?: emptyMap(),
                     calibration = Calibration(
                         driveStart = c.optInt("driveStart", def.driveStart),
                         domeStart = c.optInt("domeStart", def.domeStart),

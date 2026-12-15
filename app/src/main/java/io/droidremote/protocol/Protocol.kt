@@ -67,13 +67,14 @@ enum class Motor(val id: Int) { LEFT(0), RIGHT(1), HEAD(2) }
 
 /**
  * A parked droid mustn't roll off its shelf. Held back while parked: any wheel motor frame with a speed
- * above zero, and the droid's own scripts, which can move it. Stops (speed 0), the dome, sounds and
- * lights still go through, as does the chirp sent on connect.
+ * above zero, and the droid's own scripts, which run inside the droid where the app can't filter their
+ * motor commands. A script the owner has seen stay put ([stillScripts]) goes through. So do stops
+ * (speed 0), the dome, sounds and lights, and the chirp sent on connect.
  */
 object Parking {
     private const val CONNECT_CHIRP = 0x11
 
-    fun blocks(frame: ByteArray): Boolean {
+    fun blocks(frame: ByteArray, stillScripts: Set<Int> = emptySet()): Boolean {
         if (frame.size < 5 || frame[1].toInt() != 0) return false // multipurpose frames: dome, audio, lights
         val payload = { i: Int -> frame.getOrNull(4 + i)?.toInt()?.and(0xFF) }
         return when (frame[2].toInt() and 0xFF) {
@@ -82,7 +83,7 @@ object Parking {
                 val speed = payload(1) ?: 0
                 (motor == Motor.LEFT.id || motor == Motor.RIGHT.id) && speed > 0
             }
-            CommandId.SCRIPT -> payload(0) != CONNECT_CHIRP
+            CommandId.SCRIPT -> payload(0).let { it != CONNECT_CHIRP && it !in stillScripts }
             else -> false
         }
     }
