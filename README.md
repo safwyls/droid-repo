@@ -8,7 +8,8 @@ An Android controller for Galaxy's Edge Droid Depot droids, built on community r
 
 - **Drive**: two touch sticks (arcade: drive + dome, or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support.
 - **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track.
-- **Lights**: R-unit head and accessory LEDs on and off, or handed back to the droid's own animation.
+- **Build sheet**: pick the droid's line, part shapes, colors and accessories, and the app draws it to match.
+- **Lights**: tap the drawn droid to switch its dome and accessory lights, turn its dome or play a sound, or use the keys below it. Lights can also go back to the droid's own animation.
 - **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops) with presets, plus the droid's built-in park-reaction scripts.
 - **Beacons**: the phone broadcasts park location beacons or other-droid beacons, so the droid reacts the way it does in the park.
 - **Console**: send raw hex frames and see notifications (dome limit events, firmware info). This is how to probe unknown commands.
@@ -28,7 +29,7 @@ Grab the APK from the latest [release](../../releases) or the build artifacts on
 | `KEY_ALIAS` | `droidrepo` |
 | `KEY_PASSWORD` | key password |
 
-To publish a release, either push a `v*` tag or run the Build workflow by hand (Actions → Build → Run workflow) with a release tag such as `v0.5.0`. Both build, sign and attach the APK to a GitHub release. A manual run creates the tag on the commit it built.
+To publish a release, either push a `v*` tag or run the Build workflow by hand (Actions → Build → Run workflow) with a release tag such as `v0.6.0`. Both build, sign and attach the APK to a GitHub release. A manual run creates the tag on the commit it built.
 
 ## Using it
 
@@ -57,7 +58,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## How sure each part is
 
-Unit tests check every frame byte-for-byte against the reference implementations (22 tests). Nothing has been run against a droid yet. These parts are the least certain:
+Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (50 tests). Nothing has been run against a droid yet. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
 - **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
@@ -73,11 +74,33 @@ To add one, tap **Claim a droid**:
 1. **Find:** a scanner shows droids in range. Closer droids sit nearer the centre, and droids you've already claimed show in green.
 2. **Identify:** the app links to the droid. Make it chirp or flash its lights to check it's the one you meant.
 3. **Bolt:** press and hold the restraining bolt until it seats, with a haptic tick as it winds in. The droid then plays its activation reaction.
-4. **Tag:** name it, or take a suggested designation in its series' style that avoids well-known canon names.
+4. **Build:** fill in the build sheet (below), or skip it and do it later from the droid's card.
+5. **Tag:** name it, or take a suggested designation in its series' style that avoids well-known canon names.
 
 Updating from 0.3 turns your old single-droid calibration into a saved droid called "My droid".
 
 ![Claim flow](docs/claim.png)
+
+## Build sheet
+
+The droid can't report its colors or parts over Bluetooth. Its advert only carries the personality chip, affiliation and whether it's paired to a remote. So you enter the build by hand and the app draws a front view from it. The drawing shows in the claim flow, on the claim tag, on each droid's card, and on the Lights tab, where it's also a control panel.
+
+The parts library follows Disney's Droid Depot page:
+
+| Line | Parts |
+|---|---|
+| R-series | dome, body, center leg or wheel, R side legs |
+| C-series (Chopper style) | flat-top dome, body, center wheel, C side legs |
+| A-LT series | dome, body, extendable A-LT side legs, no center leg |
+| BB-series | head and body sphere (the connection plate and motivator sit inside) |
+
+R, C and A-LT parts fit each other, so the dome, leg and center shapes can be mixed on any of those lines. Each part gets a main color and a trim color. The swatches (white, gray, silver, black, blue, light blue, teal, purple, red, orange, yellow, gold, rose gold, clear) are colors seen on the conveyor in press coverage. The range changes, so pick the closest. Accessories: jet and blaster attachments (they light up from the accessory port, mask 8/16), accessory panels in any swatch, the tow cable with its crate, and the drum kit.
+
+![Drawn droids, the build step and the Lights tab](docs/build.png)
+
+When a droid has no build sheet yet, the Lights tab draws a guess from its personality chip. The default chips name their line (R-Series, BB-Series, C1-Series, A-LT Unit). Color chips fit both R and BB units, so for those the guess is an R-unit.
+
+Control is the same for every line, because the line can't be read from the droid either. The light map comes from R-units, so on a BB the head light may not answer.
 
 ## Stick tuning
 
@@ -95,7 +118,7 @@ The droid's motors stall (they hum without turning) below a minimum speed value.
 
 ## LEDs
 
-Accessory LEDs (mask 8/16) are in the accessory port and need a blaster or thruster plugged in. The LED masks come from pyDroidDepot alone. The Lights tab has probe buttons for the unmapped bits 32/64/128.
+Accessory LEDs (mask 8/16) are in the accessory port and need the jet or blaster attachments plugged in. Both light up and have their own sound groups (11 blaster, 12 thruster). Which side is 8 and which is 16 is unverified. The LED masks come from pyDroidDepot alone. The Lights tab has probe buttons for the unmapped bits 32/64/128.
 
 ## Gamepad
 

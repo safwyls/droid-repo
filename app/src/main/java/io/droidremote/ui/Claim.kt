@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.droidremote.ClaimStep
 import io.droidremote.ble.LinkState
+import io.droidremote.roster.DroidBuild
+import io.droidremote.roster.DroidLine
 import io.droidremote.roster.rssiToRadius
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -85,6 +87,9 @@ data class ClaimView(
     val detail: String = "",
     val name: String = "",
     val boltSeated: Boolean = false,
+    val build: DroidBuild = DroidBuild(),
+    val buildSkipped: Boolean = false,
+    val personality: Int = 0,
 )
 
 class ClaimActions(
@@ -101,6 +106,9 @@ class ClaimActions(
     val back: () -> Unit = {},
     val cancel: () -> Unit = {},
     val rescan: () -> Unit = {},
+    val setBuild: (DroidBuild) -> Unit = {},
+    val buildDone: () -> Unit = {},
+    val skipBuild: () -> Unit = {},
 )
 
 @Composable
@@ -133,16 +141,17 @@ fun ClaimScreen(
                 ClaimStep.SCAN -> ScanStep(blips, scanning, reducedMotion, actions)
                 ClaimStep.IDENTIFY -> IdentifyStep(view, link, actions)
                 ClaimStep.BOLT -> BoltStep(view, link, actions)
+                ClaimStep.BUILD -> BuildStep(view, actions)
                 ClaimStep.TAG -> TagStep(view, actions)
             }
         }
     }
 }
 
-/** The four steps really are a sequence, so they're numbered. */
+/** The steps really are a sequence, so they're numbered. */
 @Composable
 private fun StepRail(step: ClaimStep) {
-    val steps = listOf(ClaimStep.SCAN to "Find", ClaimStep.IDENTIFY to "Identify", ClaimStep.BOLT to "Bolt", ClaimStep.TAG to "Tag")
+    val steps = listOf(ClaimStep.SCAN to "Find", ClaimStep.IDENTIFY to "Identify", ClaimStep.BOLT to "Bolt", ClaimStep.BUILD to "Build", ClaimStep.TAG to "Tag")
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         steps.forEachIndexed { i, (s, label) ->
             val current = s == step
@@ -489,13 +498,30 @@ fun RestrainingBolt(seated: Boolean, enabled: Boolean, onSeated: () -> Unit, mod
     }
 }
 
-// ---------------------------------------------------------------- 4. tag
+// ---------------------------------------------------------------- 4. build sheet
+
+@Composable
+private fun BuildStep(view: ClaimView, actions: ClaimActions) {
+    BuildStage(view.build, actions.setBuild, view.name) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlateButton("Skip for now", actions.skipBuild, Modifier.weight(1f), center = true)
+            PlateButton("That's how it looks", actions.buildDone, Modifier.weight(1.4f), tone = Tone.Ochre, center = true)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- 5. tag
 
 @Composable
 private fun TagStep(view: ClaimView, actions: ClaimActions) {
     val date = remember { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-        ClaimTag(view.name.ifBlank { "Unnamed" }, view.title, view.detail, date)
+        // With a build sheet the tag names the line; a colour chip is still worth saying.
+        val line = if (view.buildSkipped) view.title else listOfNotNull(
+            view.build.line.label,
+            view.title.takeIf { DroidLine.fromPersonality(view.personality) == null && view.title.isNotBlank() }?.let { "$it chip" },
+        ).joinToString(", ")
+        ClaimTag(view.name.ifBlank { "Unnamed" }, line, view.detail, date, build = view.build.takeUnless { view.buildSkipped })
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = view.name,
@@ -517,7 +543,7 @@ private fun TagStep(view: ClaimView, actions: ClaimActions) {
 
 /** A stamped claim tag with a punched hole, like a lot ticket hung on the droid's leg. */
 @Composable
-fun ClaimTag(name: String, line: String, detail: String, date: String, modifier: Modifier = Modifier) {
+fun ClaimTag(name: String, line: String, detail: String, date: String, modifier: Modifier = Modifier, build: DroidBuild? = null) {
     Row(
         modifier.fillMaxWidth().plate(Batuu.Ochre, 14.dp, rivets = false).padding(start = 8.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -533,6 +559,10 @@ fun ClaimTag(name: String, line: String, detail: String, date: String, modifier:
             Text(name, style = MaterialTheme.typography.displaySmall, color = Batuu.Soot, maxLines = 1)
             Text(listOf(line, detail).filter { it.isNotBlank() }.joinToString(", "), style = MaterialTheme.typography.titleSmall, color = Batuu.Soot)
             Text("Claimed $date", style = MaterialTheme.typography.bodySmall, color = Batuu.Soot.copy(alpha = 0.75f))
+        }
+        if (build != null) {
+            Spacer(Modifier.width(8.dp))
+            DroidFigure(build, Modifier.height(76.dp), description = "Drawing of $name")
         }
     }
 }

@@ -56,6 +56,10 @@ import androidx.compose.ui.window.Dialog
 import io.droidremote.DroidViewModel
 import io.droidremote.MixMode
 import io.droidremote.ClaimUi
+import io.droidremote.BuildEdit
+import io.droidremote.roster.Accessory
+import io.droidremote.roster.DroidBuild
+import io.droidremote.roster.DroidLine
 import io.droidremote.roster.SavedDroid
 import androidx.activity.compose.BackHandler
 import io.droidremote.ble.LinkState
@@ -74,16 +78,23 @@ private val TABS = listOf("Droids", "Drive", "Sounds", "Lights", "Routines", "Be
 fun App(vm: DroidViewModel, permissionsOk: Boolean, initialTab: Int = -1, requestPermissions: () -> Unit) {
     val roster by vm.roster.collectAsState()
     val claim by vm.claim.collectAsState()
+    val buildEdit by vm.buildEdit.collectAsState()
     // New installs land on Droids to claim one; everyone else lands on Drive.
     var tab by rememberSaveable { mutableIntStateOf(if (initialTab >= 0) initialTab else if (roster.droids.isEmpty()) 0 else 1) }
 
     BackHandler(enabled = claim != null) { vm.claimBack() }
+    BackHandler(enabled = claim == null && buildEdit != null) { vm.editBuildCancel() }
 
     Box(Modifier.fillMaxSize().background(Batuu.Stone).grit()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val c = claim
             if (c != null) {
                 ClaimRoute(vm, c)
+                return@Column
+            }
+            val e = buildEdit
+            if (e != null) {
+                BuildEditRoute(vm, e)
                 return@Column
             }
             TopBar(vm, onConnect = {
@@ -144,6 +155,9 @@ private fun ClaimRoute(vm: DroidViewModel, c: ClaimUi) {
         detail = c.target?.advert?.affiliationName ?: "",
         name = c.name,
         boltSeated = c.boltSeated,
+        build = c.build,
+        buildSkipped = c.buildSkipped,
+        personality = c.target?.advert?.personality ?: 0,
     )
     ClaimScreen(
         view, blips, scanning, link,
@@ -154,8 +168,28 @@ private fun ClaimRoute(vm: DroidViewModel, c: ClaimUi) {
             boltSeated = vm::claimBoltSeated, setName = vm::claimSetName, suggestName = vm::claimSuggestName,
             save = vm::claimSave, back = vm::claimBack, cancel = vm::claimCancel,
             rescan = { vm.startScan(continuous = true) },
+            setBuild = vm::claimSetBuild, buildDone = vm::claimBuildDone, skipBuild = vm::claimSkipBuild,
         ),
     )
+}
+
+@Composable
+private fun BuildEditRoute(vm: DroidViewModel, e: BuildEdit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Build sheet", style = MaterialTheme.typography.headlineSmall, color = Batuu.Canvas)
+                Text(e.name, style = MaterialTheme.typography.bodyMedium, color = Batuu.Dust, maxLines = 1)
+            }
+            PlateButton("Cancel", vm::editBuildCancel)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Batuu.Edge.copy(alpha = 0.6f)))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            BuildStage(e.build, vm::editBuildChange, e.name) {
+                PlateButton("Save build", vm::editBuildSave, Modifier.fillMaxWidth(), tone = Tone.Ochre, center = true)
+            }
+        }
+    }
 }
 
 @Composable
@@ -261,12 +295,13 @@ private fun DroidsTab(vm: DroidViewModel, permissionsOk: Boolean, requestPermiss
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Lamp(connected || linking || inRange, if (connected) Batuu.Verdigris else Batuu.Ochre, 7.dp)
                     Spacer(Modifier.width(8.dp))
+                    d.build?.let { b ->
+                        DroidFigure(b, Modifier.height(58.dp), description = "Drawing of ${d.name}")
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(d.name, style = MaterialTheme.typography.titleLarge, color = Batuu.Canvas)
-                        val kind = listOfNotNull(
-                            PERSONALITIES[d.personality],
-                            d.affiliation.takeIf { it >= 0 }?.let { affiliationName(it) },
-                        ).joinToString(", ")
+                        val kind = droidKind(d)
                         val status = when {
                             connected -> "Connected"
                             linking -> "Connecting"
@@ -295,6 +330,7 @@ private fun DroidsTab(vm: DroidViewModel, permissionsOk: Boolean, requestPermiss
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlateButton("Rename", { renaming = d })
+                        PlateButton(if (d.build == null) "Fill in its build" else "Edit build", { vm.editBuild(d.address) })
                         PlateButton("Release", { releasing = d }, tone = Tone.Oxide)
                     }
                 }
@@ -337,6 +373,17 @@ private fun DroidsTab(vm: DroidViewModel, permissionsOk: Boolean, requestPermiss
             }
         }
     }
+}
+
+/** "C-series, Blue chip, Resistance": the line from the build sheet, the chip only when it isn't the line's own. */
+private fun droidKind(d: SavedDroid): String {
+    val lineOfChip = DroidLine.fromPersonality(d.personality)
+    val chip = PERSONALITIES[d.personality]
+    return listOfNotNull(
+        d.build?.line?.label ?: lineOfChip?.label,
+        chip?.takeIf { lineOfChip == null }?.let { "$it chip" },
+        d.affiliation.takeIf { it >= 0 }?.let { affiliationName(it) },
+    ).joinToString(", ")
 }
 
 private fun affiliationName(a: Int) = when (a) {
@@ -478,10 +525,41 @@ private fun SoundTab(vm: DroidViewModel) {
 @Composable
 private fun LightsTab(vm: DroidViewModel) {
     val on by vm.ledsOn.collectAsState()
+    val roster by vm.roster.collectAsState()
+    val active = roster.active
+    val build = active?.buildOrGuess ?: DroidBuild()
     val head = listOf(RUnitLed.HEAD_LEFT to "Left", RUnitLed.HEAD_MIDDLE to "Middle", RUnitLed.HEAD_RIGHT to "Right")
     val acc = listOf(RUnitLed.ACCESSORY_LEFT to "Left", RUnitLed.ACCESSORY_RIGHT to "Right")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-        Hint("Switching a light takes it out of the droid's own animation. Auto hands them all back.")
+        Box(Modifier.fillMaxWidth().plate(Batuu.StoneDeep, 12.dp).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            DroidFigure(
+                build, Modifier.height(300.dp), lit = on,
+                description = "Drawing of ${active?.name ?: "the droid"}. Its parts are buttons; use the actions to switch lights, turn the dome or play a sound.",
+            ) { z ->
+                when (z) {
+                    DroidZone.DOME_LEFT -> vm.nudgeDome(-1)
+                    DroidZone.DOME_RIGHT -> vm.nudgeDome(1)
+                    DroidZone.BODY -> vm.playRandom(1)
+                    else -> z.ledMask?.let(vm::toggleLed)
+                }
+            }
+        }
+        Hint(
+            buildString {
+                append("Tap a dome light to switch it. Tap either side of the dome to turn it, or the body for a sound.")
+                if (Accessory.JETS in build.accessories || Accessory.BLASTERS in build.accessories) append(" Tap the jets or blasters to light them.")
+                if (!build.line.astromech) append(" The light map comes from R-units, so a BB's head light may not answer.")
+            },
+            Modifier.padding(top = 8.dp),
+        )
+        if (active != null && active.build == null) {
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Hint("This drawing is a guess from its personality chip.", Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                PlateButton("Fill in its build", { vm.editBuild(active.address) })
+            }
+        }
+        Hint("Switching a light takes it out of the droid's own animation. Auto hands them all back.", Modifier.padding(top = 6.dp))
         Heading("Dome")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             head.forEach { (mask, label) -> LampToggle(label, on and mask != 0, Modifier.weight(1f)) { vm.toggleLed(mask) } }

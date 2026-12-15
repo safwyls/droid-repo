@@ -24,7 +24,12 @@ data class SavedDroid(
     val calibration: Calibration = Calibration(),
     val claimedAt: Long = 0L,
     val lastConnectedAt: Long = 0L,
-)
+    /** What it looks like, entered by hand; null until the owner fills in the build sheet. */
+    val build: DroidBuild? = null,
+) {
+    /** The saved build, or a stand-in guessed from its personality chip. */
+    val buildOrGuess: DroidBuild get() = build ?: DroidBuild.forPersonality(personality)
+}
 
 data class Roster(val droids: List<SavedDroid> = emptyList(), val activeAddress: String? = null) {
     val active: SavedDroid? get() = droids.firstOrNull { it.address == activeAddress }
@@ -65,6 +70,7 @@ object RosterCodec {
                         put("swapWheels", c.swapWheels); put("invertDome", c.invertDome)
                         put("domeViaMotor2", c.domeViaMotor2); put("volume", c.volume)
                     })
+                    d.build?.let { put("build", BuildCodec.encode(it)) }
                 })
             }
         })
@@ -96,6 +102,7 @@ object RosterCodec {
                         domeViaMotor2 = c.optBoolean("domeViaMotor2", def.domeViaMotor2),
                         volume = c.optInt("volume", def.volume),
                     ),
+                    build = BuildCodec.decode(d.optJSONObject("build")),
                 )
             }
             val active = if (o.isNull("active")) null else o.optString("active").takeIf { a -> droids.any { it.address == a } }

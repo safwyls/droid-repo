@@ -23,6 +23,7 @@ import io.droidremote.protocol.hexToBytesOrNull
 import io.droidremote.protocol.toHex
 import io.droidremote.protocol.RUnitLed
 import io.droidremote.roster.Calibration
+import io.droidremote.roster.DroidBuild
 import io.droidremote.roster.Designations
 import io.droidremote.roster.Roster
 import io.droidremote.roster.RosterCodec
@@ -70,7 +71,7 @@ data class Settings(
     fun calibration(volume: Int) = Calibration(driveStart, domeStart, swapWheels, invertDome, domeViaMotor2, volume)
 }
 
-enum class ClaimStep { SCAN, IDENTIFY, BOLT, TAG }
+enum class ClaimStep { SCAN, IDENTIFY, BOLT, BUILD, TAG }
 
 /** State of the claim-a-droid flow; null in the view model means it isn't open. */
 data class ClaimUi(
@@ -78,7 +79,13 @@ data class ClaimUi(
     val target: FoundDroid? = null,
     val name: String = "",
     val boltSeated: Boolean = false,
+    val build: DroidBuild = DroidBuild(),
+    /** Skipped the build sheet: save the droid without one. */
+    val buildSkipped: Boolean = false,
 )
+
+/** Editing the build sheet of a droid that's already claimed. */
+data class BuildEdit(val address: String, val name: String, val build: DroidBuild)
 
 class DroidViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("droidremote", Context.MODE_PRIVATE)
@@ -115,6 +122,9 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _claim = MutableStateFlow<ClaimUi?>(null)
     val claim: StateFlow<ClaimUi?> = _claim
+
+    private val _buildEdit = MutableStateFlow<BuildEdit?>(null)
+    val buildEdit: StateFlow<BuildEdit?> = _buildEdit
 
     /** Address of the droid the link is (or was last) connecting to. */
     private var connectingAddress: String? = null
@@ -274,7 +284,8 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         connectingAddress = d.address
         _connectedName.value = d.advert?.personalityName ?: "New droid"
         link.connect(d.device)
-        _claim.value = ClaimUi(ClaimStep.IDENTIFY, d, Designations.suggest(d.advert?.personality ?: 1))
+        val p = d.advert?.personality ?: 1
+        _claim.value = ClaimUi(ClaimStep.IDENTIFY, d, Designations.suggest(p), build = DroidBuild.forPersonality(p))
     }
 
     fun claimRetryLink() {
@@ -312,9 +323,13 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         fire(Frames.script(8))
         viewModelScope.launch {
             delay(2400)
-            _claim.update { if (it?.step == ClaimStep.BOLT) it.copy(step = ClaimStep.TAG) else it }
+            _claim.update { if (it?.step == ClaimStep.BOLT) it.copy(step = ClaimStep.BUILD) else it }
         }
     }
+
+    fun claimSetBuild(b: DroidBuild) = _claim.update { it?.copy(build = b) }
+    fun claimBuildDone() = _claim.update { it?.copy(step = ClaimStep.TAG, buildSkipped = false) }
+    fun claimSkipBuild() = _claim.update { it?.copy(step = ClaimStep.TAG, buildSkipped = true) }
 
     fun claimSetName(n: String) = _claim.update { it?.copy(name = n.take(24)) }
 
@@ -334,6 +349,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
             calibration = Calibration(volume = _volume.value),
             claimedAt = now,
             lastConnectedAt = now,
+            build = if (c.buildSkipped) null else c.build,
         )
         saveRoster(_roster.value.upsert(d))
         applyCalibration(d.calibration)
@@ -348,7 +364,8 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
             ClaimStep.SCAN, null -> claimCancel()
             ClaimStep.IDENTIFY -> claimReject()
             ClaimStep.BOLT -> _claim.update { it?.copy(step = ClaimStep.IDENTIFY) }
-            ClaimStep.TAG -> _claim.update { it?.copy(step = ClaimStep.BOLT) }
+            ClaimStep.BUILD -> _claim.update { it?.copy(step = ClaimStep.BOLT) }
+            ClaimStep.TAG -> _claim.update { it?.copy(step = ClaimStep.BUILD) }
         }
     }
 
@@ -359,6 +376,23 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         val t = c?.target
         if (t != null && _roster.value.find(t.address) == null && link.state.value != LinkState.DISCONNECTED) disconnect()
     }
+
+    // ---------------- build sheet ----------------
+
+    fun editBuild(address: String) {
+        val d = _roster.value.find(address) ?: return
+        _buildEdit.value = BuildEdit(d.address, d.name, d.buildOrGuess)
+    }
+
+    fun editBuildChange(b: DroidBuild) = _buildEdit.update { it?.copy(build = b) }
+
+    fun editBuildSave() {
+        val e = _buildEdit.value ?: return
+        saveRoster(_roster.value.update(e.address) { it.copy(build = e.build) })
+        _buildEdit.value = null
+    }
+
+    fun editBuildCancel() { _buildEdit.value = null }
 
     private fun onNotification(n: DroidNotification) {
         if (n.commandId == CommandId.R_HEAD_EVENT) log("Dome: ${n.headEventName()}") else log("← $n")
@@ -422,6 +456,17 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setDome(x: Float) { manualDome = x.coerceIn(-1f, 1f) }
+
+    private var nudgeJob: Job? = null
+
+    /** A short turn of the dome for a tap: [dir] -1 left, 1 right. */
+    fun nudgeDome(dir: Int) {
+        nudgeJob?.cancel()
+        nudgeJob = viewModelScope.launch {
+            manualDome = 0.7f * dir.coerceIn(-1, 1)
+            try { delay(380) } finally { manualDome = 0f }
+        }
+    }
 
     // ---- start-power calibration: ramp up slowly while the user holds a button ----
     enum class CalTarget { DRIVE, DOME }
