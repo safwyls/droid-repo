@@ -6,6 +6,17 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.core.graphics.withSave
+import com.caverock.androidsvg.RenderOptions
+import io.droidremote.art.ArtKey
+import io.droidremote.art.ArtLayout
+import io.droidremote.art.ArtPaint
+import io.droidremote.art.ArtPiece
+import io.droidremote.art.PartArt
+import io.droidremote.art.Place
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -85,10 +96,21 @@ private fun accRect(b: DroidBuild, left: Boolean): Rect? {
     return if (left) r else Rect(GW - r.right, r.top, GW - r.left, r.bottom)
 }
 
+/** Owner-supplied part art, provided once at the top of the app. Null draws everything built in. */
+val LocalPartArt = staticCompositionLocalOf<PartArt?> { null }
+
+/** Dome lights on the grid: from the owner's markers when their dome art is in use, else built in. */
+fun domeLeds(b: DroidBuild, art: PartArt?): Map<DroidZone, Offset> {
+    val piece = art?.forSlot(b, Slot.DOME)?.second ?: return ledPos(b.domeStyle)
+    val vp = ArtLayout.viewport(piece.marks, ArtKey.dome(b.domeStyle).place)
+    val ids = mapOf("led-left" to DroidZone.LED_LEFT, "led-mid" to DroidZone.LED_MID, "led-right" to DroidZone.LED_RIGHT)
+    return piece.marks.leds.mapNotNull { (id, pt) -> ids[id]?.let { it to ArtLayout.toGrid(piece.marks, vp, pt) } }.toMap()
+}
+
 /** Which zone a point on the 100 x 110 grid lands in, given what's fitted. */
-fun hitZone(b: DroidBuild, p: Offset): DroidZone? {
+fun hitZone(b: DroidBuild, p: Offset, art: PartArt? = null): DroidZone? {
     if (b.line.astromech) {
-        ledPos(b.domeStyle).forEach { (z, c) -> if ((p - c).getDistance() < 5f) return z }
+        domeLeds(b, art).forEach { (z, c) -> if ((p - c).getDistance() < 5f) return z }
         if (Accessory.BLASTERS in b.accessories || Accessory.JETS in b.accessories) {
             if (accRect(b, true)!!.inflate(2f).contains(p)) return DroidZone.ACC_LEFT
             if (accRect(b, false)!!.inflate(2f).contains(p)) return DroidZone.ACC_RIGHT
@@ -126,6 +148,8 @@ fun DroidFigure(
 ) {
     val tap by rememberUpdatedState(onTap)
     val current by rememberUpdatedState(build)
+    val art = LocalPartArt.current
+    val currentArt by rememberUpdatedState(art)
     var m = modifier.aspectRatio(GW / GH).semantics {
         contentDescription = description
         if (onTap != null) customActions = zonesFor(build).map { z ->
@@ -136,7 +160,7 @@ fun DroidFigure(
         detectTapGestures { p ->
             val s = minOf(size.width / GW, size.height / GH)
             val o = Offset((size.width - GW * s) / 2f, (size.height - GH * s) / 2f)
-            hitZone(current, (p - o) / s)?.let { tap?.invoke(it) }
+            hitZone(current, (p - o) / s, currentArt)?.let { tap?.invoke(it) }
         }
     }
     Canvas(m) {
@@ -146,7 +170,7 @@ fun DroidFigure(
             scale(s, s, Offset.Zero)
         }) {
             drawOval(Color.Black.copy(alpha = 0.35f), Offset(12f, 101f), Size(76f, 6f))
-            if (build.line.astromech) astromech(build, lit) else bbUnit(build, lit)
+            if (build.line.astromech) astromech(build, lit, art) else bbUnit(build, lit)
         }
     }
 }
@@ -154,6 +178,7 @@ fun DroidFigure(
 /** One slot of [build] on its own, framed tight, for the part picker. */
 @Composable
 fun PartThumb(build: DroidBuild, slot: Slot, modifier: Modifier = Modifier) {
+    val art = LocalPartArt.current
     val region = when (slot) {
         Slot.DOME -> Rect(25f, 9f, 75f, 42f)
         Slot.BODY -> Rect(26f, 37f, 74f, 95f)
@@ -167,9 +192,9 @@ fun PartThumb(build: DroidBuild, slot: Slot, modifier: Modifier = Modifier) {
         }) {
             clipRect(region.left, region.top, region.right, region.bottom) {
                 when (slot) {
-                    Slot.DOME -> dome(build, 0)
-                    Slot.BODY -> { skirt(build); body(build) }
-                    Slot.LEGS -> { center(build); legs(build, leftOnly = true) }
+                    Slot.DOME -> dome(build, 0, art)
+                    Slot.BODY -> { skirt(build, art); body(build, art) }
+                    Slot.LEGS -> { center(build, art); legs(build, leftOnly = true, art = art) }
                 }
             }
         }
@@ -239,23 +264,39 @@ private fun DrawScope.eye(c: Offset, r: Float) {
 
 // ---------------------------------------------------------------- astromech (R, C, A-LT)
 
-private fun DrawScope.astromech(b: DroidBuild, lit: Int) {
+private fun DrawScope.astromech(b: DroidBuild, lit: Int, art: PartArt?) {
     if (Accessory.DRUMS in b.accessories) drums()
     if (Accessory.TOW_CABLE in b.accessories) towCable()
-    skirt(b)
-    center(b)
-    body(b)
-    legs(b)
-    dome(b, lit)
-    if (Accessory.ARMS in b.accessories) arms(b)
+    skirt(b, art)
+    center(b, art)
+    body(b, art)
+    legs(b, art = art)
+    dome(b, lit, art)
+    if (Accessory.ARMS in b.accessories) arms(b, art)
     accessories(b, lit)
 }
 
-private fun DrawScope.skirt(b: DroidBuild) {
-    if (Accessory.EXTENDER in b.accessories) {
+/** Draws one owner-supplied SVG into its slot, recoloured; returns where it landed on the grid. */
+private fun DrawScope.drawArt(piece: ArtPiece, place: Place, css: String, mirror: Boolean = false): Rect {
+    val vp = ArtLayout.viewport(piece.marks, place)
+    drawIntoCanvas { c ->
+        c.nativeCanvas.withSave {
+            if (mirror) scale(-1f, 1f, GW / 2f, 0f)
+            piece.svg.renderToCanvas(this, RenderOptions.create().css(css).viewPort(vp.left, vp.top, vp.width, vp.height))
+        }
+    }
+    return vp
+}
+
+private fun DrawScope.skirt(b: DroidBuild, art: PartArt?) {
+    val ext = art?.get(ArtKey.EXTENDER)
+    if (Accessory.EXTENDER in b.accessories && ext != null) {
+        drawArt(ext, ArtKey.EXTENDER.place, ArtPaint.css("gray", "gray"))
+    } else if (Accessory.EXTENDER in b.accessories) {
         part(poly(31f, 85f, 69f, 85f, 66.5f, 94f, 33.5f, 94f), "gray", 85f, 94f)
         for (i in 0 until 4) drawLine(darker(color("gray"), 0.35f), Offset(33f + i * 0.6f, 87f + i * 2f), Offset(67f - i * 0.6f, 87f + i * 2f), 0.6f)
-    } else {
+    } else if (art?.forSlot(b, Slot.BODY) == null) {
+        // an owner's body drawing brings its own skirt
         part(poly(32f, 85f, 68f, 85f, 64f, 92f, 36f, 92f), b.body.main, 85f, 92f)
         drawLine(darker(color(b.body.trim), 0.2f), Offset(38f, 88.5f), Offset(62f, 88.5f), 1.6f)
     }
@@ -264,10 +305,18 @@ private fun DrawScope.skirt(b: DroidBuild) {
 /** Panel detail that reads on both light and dark plastic. */
 private fun panelTone(main: Color) = if (main.luminance() > 0.45f) darker(main, 0.13f) else lighter(main, 0.22f)
 
-private fun DrawScope.body(b: DroidBuild) {
+private fun DrawScope.body(b: DroidBuild, art: PartArt?) {
     val trim = color(b.body.trim)
     val main = color(b.body.main)
-    when (b.bodyStyle) {
+    val custom = art?.forSlot(b, Slot.BODY)
+    if (custom != null) {
+        drawArt(custom.second, custom.first.place, ArtPaint.css(b.body.main, b.body.trim))
+        if (b.bodyStyle == BodyStyle.R && Accessory.DETAIL in b.accessories) {
+            val css = ArtPaint.cssFor(b, Accessory.DETAIL)
+            art.get(ArtKey.PILL_UPPER)?.let { drawArt(it, ArtKey.PILL_UPPER.place, css) }
+            art.get(ArtKey.PILL_LOWER)?.let { drawArt(it, ArtKey.PILL_LOWER.place, css) }
+        }
+    } else when (b.bodyStyle) {
         BodyStyle.R -> {
             val body = rrect(29f, 39f, 71f, 87f, 3f)
             part(body, b.body.main, 39f, 87f)
@@ -319,7 +368,12 @@ private fun DrawScope.body(b: DroidBuild) {
             }
         }
     }
-    if (Accessory.STRIPS in b.accessories) {
+    val stripArt = art?.get(ArtKey.STRIP_LONG)
+    if (Accessory.STRIPS in b.accessories && stripArt != null) {
+        val css = ArtPaint.cssFor(b, Accessory.STRIPS)
+        drawArt(stripArt, ArtKey.STRIP_LONG.place, css)
+        art.get(ArtKey.STRIP_SHORT)?.let { drawArt(it, ArtKey.STRIP_SHORT.place, css) }
+    } else if (Accessory.STRIPS in b.accessories) {
         val c = b.accent(Accessory.STRIPS)
         part(rrect(33f, 66.5f, 51f, 68.8f, 0.4f), c, 66.5f, 68.8f, outline = false)
         part(rrect(46.5f, 70f, 53f, 72.3f, 0.4f), c, 70f, 72.3f, outline = false)
@@ -339,7 +393,13 @@ private fun DrawScope.pill(l: Float, t: Float, r: Float, bm: Float, id: String) 
     drawLine(Outline.copy(alpha = 0.4f), Offset(r - h, t + 0.6f), Offset(r - h, bm - 0.6f), 0.5f)
 }
 
-private fun DrawScope.center(b: DroidBuild) {
+private fun DrawScope.center(b: DroidBuild, art: PartArt?) {
+    val key = ArtKey.center(b.centerStyle)
+    val piece = key?.let { art?.get(it) }
+    if (key != null && piece != null) {
+        drawArt(piece, key.place, ArtPaint.css(b.center.main, b.center.trim))
+        return
+    }
     when (b.centerStyle) {
         CenterStyle.LEG -> {
             part(poly(44f, 89f, 56f, 89f, 56f, 96f, 44f, 96f), b.center.main, 89f, 96f)
@@ -357,7 +417,13 @@ private fun DrawScope.center(b: DroidBuild) {
     }
 }
 
-private fun DrawScope.legs(b: DroidBuild, leftOnly: Boolean = false) {
+private fun DrawScope.legs(b: DroidBuild, leftOnly: Boolean = false, art: PartArt? = null) {
+    art?.forSlot(b, Slot.LEGS)?.let { (key, piece) ->
+        val css = ArtPaint.css(b.legs.main, b.legs.trim)
+        drawArt(piece, key.place, css)
+        if (!leftOnly) drawArt(piece, key.place, css, mirror = true)
+        return
+    }
     val main = b.legs.main
     val trim = color(b.legs.trim)
     fun side(mirror: Boolean) {
@@ -441,7 +507,12 @@ internal fun ledPos(s: DomeStyle): Map<DroidZone, Offset> {
     }
 }
 
-private fun DrawScope.dome(b: DroidBuild, lit: Int) {
+private fun DrawScope.dome(b: DroidBuild, lit: Int, art: PartArt? = null) {
+    art?.forSlot(b, Slot.DOME)?.let { (key, piece) ->
+        drawArt(piece, key.place, ArtPaint.css(b.dome.main, b.dome.trim))
+        domeLeds(b, art).forEach { (z, c) -> lamp(c, lit and (z.ledMask ?: 0) != 0, DomeLamp) }
+        return
+    }
     val trim = color(b.dome.trim)
     val s = b.domeStyle
     val shape = domeShape(s)
@@ -542,7 +613,14 @@ private fun DrawScope.dome(b: DroidBuild, lit: Int) {
 }
 
 /** Chopper-style arms out of the top of the dome. */
-private fun DrawScope.arms(b: DroidBuild) {
+private fun DrawScope.arms(b: DroidBuild, art: PartArt?) {
+    val left = art?.get(ArtKey.ARM_LEFT)
+    if (left != null) {
+        val css = ArtPaint.cssFor(b, Accessory.ARMS)
+        drawArt(left, ArtKey.ARM_LEFT.place, css)
+        art.get(ArtKey.ARM_RIGHT)?.let { drawArt(it, ArtKey.ARM_RIGHT.place, css) } ?: drawArt(left, ArtKey.ARM_LEFT.place, css, mirror = true)
+        return
+    }
     val c = color(b.accent(Accessory.ARMS))
     val top = domeTop(b.domeStyle)
     fun side(mirror: Boolean) {

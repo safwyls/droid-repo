@@ -71,6 +71,10 @@ import io.droidremote.protocol.RUnitLed
 import io.droidremote.protocol.RoutineParser
 import io.droidremote.protocol.SAFE_SCRIPTS
 import kotlin.math.roundToInt
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
+import io.droidremote.art.ArtKey
 
 private val TABS = listOf("Droids", "Drive", "Sounds", "Lights", "Routines", "Beacons", "Console", "Setup")
 
@@ -83,8 +87,11 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, initialTab: Int = -1, reques
     var tab by rememberSaveable { mutableIntStateOf(if (initialTab >= 0) initialTab else if (roster.droids.isEmpty()) 0 else 1) }
 
     BackHandler(enabled = claim != null) { vm.claimBack() }
+    val partArt by vm.partArt.collectAsState()
+    val useArt by vm.useArt.collectAsState()
     BackHandler(enabled = claim == null && buildEdit != null) { vm.editBuildCancel() }
 
+    CompositionLocalProvider(LocalPartArt provides partArt.takeIf { useArt && !it.isEmpty }) {
     Box(Modifier.fillMaxSize().background(Batuu.Stone).grit()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val c = claim
@@ -131,6 +138,7 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, initialTab: Int = -1, reques
                 }
             }
         }
+    }
     }
 }
 
@@ -775,6 +783,45 @@ private fun ConsoleTab(vm: DroidViewModel) {
 // ---------------------------------------------------------------- Setup
 
 @Composable
+private fun PartArtSection(vm: DroidViewModel) {
+    val art by vm.partArt.collectAsState()
+    val use by vm.useArt.collectAsState()
+    val report by vm.artReport.collectAsState()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.importArt(it) }
+    val covered = art.covered()
+    Heading("Part art")
+    Hint(
+        "Load your own SVG drawings of the parts, one per shape, and they replace the built-in ones. " +
+            "Groups with the ids body and accent take each colorway's colors. The files stay on this phone.",
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PlateButton("Load SVG or ZIP files", { pick.launch(arrayOf("image/svg+xml", "application/zip", "application/octet-stream", "text/xml")) }, tone = Tone.Ochre)
+        if (!art.isEmpty) PlateButton("Remove all", vm::clearArt, tone = Tone.Oxide)
+    }
+    if (!art.isEmpty) {
+        SwitchRow("Use my part drawings", use, "${art.pieces.size} loaded, covering ${covered.size} of ${ArtKey.entries.size} shapes.") { vm.setUseArt(it) }
+    }
+    report?.let { Hint(it, Modifier.padding(top = 6.dp)) }
+    var showNames by remember { mutableStateOf(false) }
+    PlateButton(if (showNames) "Hide file names" else "Show file names", { showNames = !showNames }, Modifier.padding(top = 8.dp))
+    if (showNames) {
+        Column(Modifier.fillMaxWidth().padding(top = 6.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
+            Hint("Name each file after its shape. A file named after a catalog part, like dome-r6-red.svg, overrides the shape for that one colorway.")
+            Spacer(Modifier.height(6.dp))
+            ArtKey.entries.forEach { k ->
+                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Lamp(k in covered, Batuu.Verdigris, 6.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(k.fileName, Modifier.width(150.dp), style = MaterialTheme.typography.bodyMedium, color = Batuu.Canvas)
+                    Text(k.label, style = MaterialTheme.typography.bodySmall, color = Batuu.Dust)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SetupTab(vm: DroidViewModel) {
     val s by vm.settings.collectAsState()
     val cal by vm.calibration.collectAsState()
@@ -826,6 +873,7 @@ private fun SetupTab(vm: DroidViewModel) {
         Gauge("Dome start power", s.domeStart.toFloat(), 0f..220f, "${s.domeStart}") { v ->
             vm.updateSettings { it.copy(domeStart = v.roundToInt()) }
         }
+        PartArtSection(vm)
         Heading("Connection")
         SwitchRow("Chirp on connect", s.chirpOnConnect) { v -> vm.updateSettings { it.copy(chirpOnConnect = v) } }
         Heading(if (owner != null) "$owner wiring" else "Droid wiring")

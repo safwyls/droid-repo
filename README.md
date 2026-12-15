@@ -58,7 +58,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## How sure each part is
 
-Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (58 tests). Nothing has been run against a droid yet. These parts are the least certain:
+Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (65 tests). Nothing has been run against a droid yet. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
 - **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
@@ -110,6 +110,49 @@ The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-
 When a droid has no build sheet yet, the Lights tab draws a guess from its personality chip. The default chips name their line (R-Series, BB-Series, C1-Series, A-LT Unit). Color chips fit both R and BB units, so for those the guess is an R-unit.
 
 Control is the same for every line, because the line can't be read from the droid either. The light map comes from R-units, so on a BB the head light may not answer.
+
+## Custom part art
+
+You can replace the built-in drawings with your own. In **Setup → Part art**, load SVG files, or a ZIP of them. Each file replaces one part shape everywhere it's drawn: the droid, the part tiles and the Lights tab. The files are copied into the app's private storage and stay on the phone; the app ships no part art of its own. Turn them off with **Use my part drawings**, or remove them with **Remove all**.
+
+One drawing per shape covers every colorway. In each SVG:
+
+- the group with `id="body"` takes the colorway's main color, and `id="accent"` its trim color (`main` and `trim` work too, as ids or classes). Anything else, such as a `shading` group, keeps its own colors. Child shapes shouldn't set their own `fill`.
+- a `glass` group is a clear-plastic overlay. For clear colorways (the R3s, the clear A-LT), the body takes the base color and the glass shows at 45% opacity.
+- on domes, circles or rects with `id="led-left"`, `led-mid` and `led-right` mark the three lights. They glow when lit and answer taps. A dome without them has no tappable lights.
+- an optional rect with `id="anchor"` marks the part of the drawing that fills the slot, for example the body without the dome ring drawn above it. Without one, the whole viewBox is used.
+- put markers at the top level, in viewBox units, not inside a transformed group.
+
+Domes are fitted to the body's width and sit on its top edge. Bodies are fitted to the same width and stand on the skirt line, and a body drawing replaces the built-in skirt. Side legs and center pieces are fitted to their height and stand on the ground. The right leg is the left one mirrored, and so is the right dome arm unless you supply `C-arm-right.svg`. The other extras sit where the built-in ones do.
+
+A file named after a catalog part, like `dome-r6-red.svg`, overrides the shape's file for that one colorway, for parts whose paint pattern differs. Files can be up to 1 MB each, and up to 200 per load. Anything not named below is skipped and listed in the report.
+
+| File | Part | Also accepted |
+|---|---|---|
+| `R2.svg` | R2 dome |  |
+| `R3.svg` | R3 dome |  |
+| `R4.svg` | R4 dome |  |
+| `R5.svg` | R5 dome |  |
+| `R6.svg` | R6 dome |  |
+| `R0.svg` | R0 dome |  |
+| `C-flat.svg` | C flat dome | `C-taper.svg` |
+| `C-round.svg` | C round dome |  |
+| `A-LT.svg` | A-LT dome | `AL7.svg` |
+| `R-body.svg` | R body |  |
+| `C-body.svg` | C body |  |
+| `A-LT-body.svg` | A-LT body | `AL7-body.svg` |
+| `R-leg.svg` | R side leg | `R-leg-front.svg` |
+| `C-leg.svg` | C side leg | `C-leg-front.svg` |
+| `A-LT-leg.svg` | A-LT side leg | `AL7-leg-front.svg` |
+| `R-center-leg.svg` | R center leg | `R-foot-front.svg` |
+| `C-center-wheel.svg` | C center wheel | `C-wheel-front.svg` |
+| `C-arm-left.svg` | C dome arm, left |  |
+| `C-arm-right.svg` | C dome arm, right |  |
+| `R-pill-upper.svg` | Body detail piece, upper | `R-strip-upper.svg` |
+| `R-pill-lower.svg` | Body detail piece, lower | `R-strip-lower.svg` |
+| `A-LT-strip-long.svg` | A-LT accent strip, long | `AL7-long.svg` |
+| `A-LT-strip-short.svg` | A-LT accent strip, short | `AL7-short.svg` |
+| `extender.svg` | Body extender | `C-AL7-bracket.svg` |
 
 ## Stick tuning
 

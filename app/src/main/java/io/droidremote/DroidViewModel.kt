@@ -2,6 +2,10 @@ package io.droidremote
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
+import io.droidremote.art.PartArt
+import io.droidremote.art.PartArtStore
+import kotlinx.coroutines.Dispatchers
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -152,6 +156,15 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     private val _ledsOn = MutableStateFlow(0)
     val ledsOn: StateFlow<Int> = _ledsOn
 
+    // ---- owner-supplied part art ----
+    private val artStore = PartArtStore(app)
+    private val _partArt = MutableStateFlow(PartArt(emptyMap()))
+    val partArt: StateFlow<PartArt> = _partArt
+    private val _useArt = MutableStateFlow(prefs.getBoolean("use_part_art", true))
+    val useArt: StateFlow<Boolean> = _useArt
+    private val _artReport = MutableStateFlow<String?>(null)
+    val artReport: StateFlow<String?> = _artReport
+
     init {
         _roster.value.active?.let { applyCalibration(it.calibration) }
         if (!prefs.contains("top_from_start")) {
@@ -173,6 +186,37 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch { driveLoop() }
+        viewModelScope.launch(Dispatchers.IO) { runCatching { artStore.load() }.onSuccess { _partArt.value = it } }
+    }
+
+    // ---------------- part art ----------------
+
+    fun importArt(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = runCatching { artStore.import(uris) }.getOrElse {
+                _artReport.value = "Couldn't read those files: ${it.message}"; return@launch
+            }
+            _partArt.value = artStore.load()
+            _artReport.value = buildString {
+                append(if (r.added.isEmpty()) "No part drawings added." else "Added ${r.added.size}: ${r.added.joinToString(", ")}.")
+                if (r.skipped.isNotEmpty()) append(" Skipped ${r.skipped.size}: ${r.skipped.joinToString(", ")}.")
+            }
+            log(_artReport.value!!)
+        }
+    }
+
+    fun clearArt() {
+        viewModelScope.launch(Dispatchers.IO) {
+            artStore.clear()
+            _partArt.value = PartArt(emptyMap())
+            _artReport.value = "Part drawings removed. The built-in drawings are back."
+        }
+    }
+
+    fun setUseArt(on: Boolean) {
+        _useArt.value = on
+        prefs.edit { putBoolean("use_part_art", on) }
     }
 
     // ---------------- connection ----------------
