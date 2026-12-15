@@ -432,11 +432,22 @@ private fun DriveTab(vm: DroidViewModel) {
                 DriveControls(vm, Modifier.weight(1.1f).fillMaxHeight().padding(horizontal = 14.dp), tank)
                 right(Modifier.weight(1f))
             }
-        } else {
-            // Portrait: controls up top, sticks at the bottom where thumbs rest.
+        } else if (tank) {
+            // Portrait, tank: the dome stick lives in the controls, so they fill the top and the wheel sticks sit at the bottom.
             Column(Modifier.fillMaxSize()) {
                 DriveControls(vm, Modifier.weight(1f).fillMaxWidth(), tank)
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    left(Modifier.weight(1f))
+                    Spacer(Modifier.width(14.dp))
+                    right(Modifier.weight(1f))
+                }
+            }
+        } else {
+            // Portrait, one stick: sticks right under the controls, spare room below. The sticks are measured
+            // first, so on a short screen the controls scroll rather than push them off.
+            Column(Modifier.fillMaxSize()) {
+                DriveControls(vm, Modifier.weight(1f, fill = false).fillMaxWidth(), tank)
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     left(Modifier.weight(1f))
                     Spacer(Modifier.width(14.dp))
                     right(Modifier.weight(1f))
