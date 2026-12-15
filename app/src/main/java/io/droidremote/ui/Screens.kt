@@ -633,10 +633,11 @@ private fun LightsTab(vm: DroidViewModel) {
             Spacer(Modifier.weight(1f))
         }
         Spacer(Modifier.height(14.dp))
+        SwitchRow("All lights", on and RUnitLed.ALL == RUnitLed.ALL, "Every dome and accessory light") { all ->
+            if (all) vm.toggleLed(RUnitLed.ALL and on.inv()) else if (on != 0) vm.toggleLed(on)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PlateButton("Auto", { vm.ledsAuto() }, tone = Tone.Ochre)
-            PlateButton("All on", { if (on != RUnitLed.ALL) vm.toggleLed(RUnitLed.ALL and on.inv()) })
-            PlateButton("All off", { if (on != 0) vm.toggleLed(on) })
             PlateButton("Freeze animation", { vm.allLedsManual() })
         }
         Heading("Unmapped bits")
@@ -694,14 +695,15 @@ internal fun LightCheckPanel(c: LightCheck, vm: DroidViewModel) {
 
 @Composable
 private fun LampToggle(label: String, lit: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    KeyCap(
-        onClick, modifier.semantics { stateDescription = if (lit) "on" else "off" },
-        tone = Tone.Metal, latched = lit, role = Role.Switch, contentAlignment = Alignment.Center,
-        padding = PaddingValues(vertical = 8.dp), minHeight = 64.dp,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Lamp(lit, Batuu.Ochre, 10.dp)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = if (lit) Batuu.Canvas else Batuu.Dust)
+    // The lamp sits beside its key, as on every other latching key in the app.
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Lamp(lit, Batuu.Ochre, 8.dp, Modifier.padding(bottom = 6.dp))
+        Spacer(Modifier.width(6.dp))
+        KeyCap(
+            onClick, Modifier.weight(1f).semantics { stateDescription = if (lit) "on" else "off" },
+            tone = Tone.Metal, latched = lit, role = Role.Switch, contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = if (lit) Batuu.Canvas else Batuu.Dust, maxLines = 1)
         }
     }
 }
