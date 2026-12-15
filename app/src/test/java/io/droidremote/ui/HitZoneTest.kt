@@ -6,6 +6,7 @@ import io.droidremote.roster.Accessory
 import io.droidremote.roster.DroidBuild
 import io.droidremote.roster.DroidLine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -36,5 +37,16 @@ class HitZoneTest {
         assertEquals(DroidZone.LED_MID, hitZone(bb, Offset(59.5f, 37f)))
         assertEquals(DroidZone.BODY, hitZone(bb, Offset(50f, 80f)))
         assertEquals(listOf(DroidZone.LED_MID, DroidZone.DOME_LEFT, DroidZone.DOME_RIGHT, DroidZone.BODY), zonesFor(bb))
+    }
+
+    @Test fun altDomeHasNoRightLight() {
+        val alt = DroidBuild.defaultFor(DroidLine.ALT)
+        assertEquals(listOf(DroidZone.LED_LEFT, DroidZone.LED_MID), domeLights(alt))
+        assertFalse(DroidZone.LED_RIGHT in zonesFor(alt))
+        // where the right light would be is just dome
+        assertEquals(DroidZone.DOME_RIGHT, hitZone(alt, Offset(62f, 33.2f)))
+        // an A-LT body under an R2 dome still has all three
+        val mixed = alt.copy(domeStyle = io.droidremote.roster.DomeStyle.R2)
+        assertEquals(3, domeLights(mixed).size)
     }
 }

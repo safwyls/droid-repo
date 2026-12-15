@@ -58,7 +58,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## How sure each part is
 
-Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (65 tests). Nothing has been run against a droid yet. These parts are the least certain:
+Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (66 tests). Nothing has been run against a droid yet. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
 - **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
@@ -109,7 +109,7 @@ The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-
 
 When a droid has no build sheet yet, the Lights tab draws a guess from its personality chip. The default chips name their line (R-Series, BB-Series, C1-Series, A-LT Unit). Color chips fit both R and BB units, so for those the guess is an R-unit.
 
-Control is the same for every line, because the line can't be read from the droid either. The light map comes from R-units, so on a BB the head light may not answer.
+Control is the same for every line, because the line can't be read from the droid either. The lights follow the dome: the A-LT dome has two, left and middle, so its drawing and Lights tab leave out the right one. The light map comes from R-units, so on a BB the head light may not answer.
 
 ## Custom part art
 

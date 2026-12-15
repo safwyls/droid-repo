@@ -573,7 +573,9 @@ private fun LightsTab(vm: DroidViewModel) {
         Hint("Switching a light takes it out of the droid's own animation. Auto hands them all back.", Modifier.padding(top = 6.dp))
         Heading("Dome")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            head.forEach { (mask, label) -> LampToggle(label, on and mask != 0, Modifier.weight(1f)) { vm.toggleLed(mask) } }
+            val fitted = domeLights(build, LocalPartArt.current).mapNotNull { it.ledMask }
+            head.filter { it.first in fitted }.forEach { (mask, label) -> LampToggle(label, on and mask != 0, Modifier.weight(1f)) { vm.toggleLed(mask) } }
+            repeat(head.size - head.count { it.first in fitted }) { Spacer(Modifier.weight(1f)) }
         }
         Heading("Accessory port")
         Hint("Only lights with a blaster or thruster plugged in.")

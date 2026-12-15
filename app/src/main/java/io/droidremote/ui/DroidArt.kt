@@ -96,6 +96,12 @@ private fun accRect(b: DroidBuild, left: Boolean): Rect? {
     return if (left) r else Rect(GW - r.right, r.top, GW - r.left, r.bottom)
 }
 
+private val DOME_LIGHTS = listOf(DroidZone.LED_LEFT, DroidZone.LED_MID, DroidZone.LED_RIGHT)
+
+/** The dome lights a build has, in left-to-right order: an A-LT dome has no right light. */
+fun domeLights(b: DroidBuild, art: PartArt? = null): List<DroidZone> =
+    if (b.line.astromech) DOME_LIGHTS.filter { it in domeLeds(b, art) } else listOf(DroidZone.LED_MID)
+
 /** Owner-supplied part art, provided once at the top of the app. Null draws everything built in. */
 val LocalPartArt = staticCompositionLocalOf<PartArt?> { null }
 
@@ -126,8 +132,8 @@ fun hitZone(b: DroidBuild, p: Offset, art: PartArt? = null): DroidZone? {
 }
 
 /** Zones this build actually offers, in reading order, for TalkBack actions. */
-fun zonesFor(b: DroidBuild): List<DroidZone> = buildList {
-    if (b.line.astromech) addAll(listOf(DroidZone.LED_LEFT, DroidZone.LED_MID, DroidZone.LED_RIGHT)) else add(DroidZone.LED_MID)
+fun zonesFor(b: DroidBuild, art: PartArt? = null): List<DroidZone> = buildList {
+    addAll(domeLights(b, art))
     add(DroidZone.DOME_LEFT); add(DroidZone.DOME_RIGHT); add(DroidZone.BODY)
     if (b.line.astromech && (Accessory.BLASTERS in b.accessories || Accessory.JETS in b.accessories)) {
         add(DroidZone.ACC_LEFT); add(DroidZone.ACC_RIGHT)
@@ -152,7 +158,7 @@ fun DroidFigure(
     val currentArt by rememberUpdatedState(art)
     var m = modifier.aspectRatio(GW / GH).semantics {
         contentDescription = description
-        if (onTap != null) customActions = zonesFor(build).map { z ->
+        if (onTap != null) customActions = zonesFor(build, art).map { z ->
             CustomAccessibilityAction(z.label.replaceFirstChar { it.uppercase() }) { tap?.invoke(z); true }
         }
     }
@@ -502,7 +508,7 @@ internal fun ledPos(s: DomeStyle): Map<DroidZone, Offset> {
         DomeStyle.C_FLAT -> row(30f, 37f, 45f, 53f)
         DomeStyle.C_ROUND -> row(31.5f, 36f, 44f, 52f)
         DomeStyle.R0 -> row(36.5f, 39f, 50f, 61f)
-        DomeStyle.ALT -> row(33.2f, 38f, 46f, 62f)
+        DomeStyle.ALT -> row(33.2f, 38f, 46f, 62f) - DroidZone.LED_RIGHT // the A-LT dome has only two
         else -> row(34.5f, 39f, 50f, 61f)
     }
 }
