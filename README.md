@@ -31,7 +31,7 @@ Grab the APK from the latest [release](../../releases) or the build artifacts on
 | `KEY_ALIAS` | `droidrepo` |
 | `KEY_PASSWORD` | key password |
 
-To publish a release, either push a `v*` tag or run the Build workflow by hand (Actions → Build → Run workflow) with a release tag such as `v0.6.2`. Both build, sign and attach the APK to a GitHub release. A manual run creates the tag on the commit it built.
+To publish a release, either push a `v*` tag or run the Build workflow by hand (Actions → Build → Run workflow) with a release tag such as `v0.6.3`. Both build, sign and attach the APK to a GitHub release. A manual run creates the tag on the commit it built.
 
 ## Using it
 
