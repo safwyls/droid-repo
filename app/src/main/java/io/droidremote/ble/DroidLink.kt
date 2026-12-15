@@ -76,7 +76,11 @@ class DroidLink(
         _state.value = LinkState.DISCONNECTED
     }
 
+    /** Every frame passes through this first; false holds it back (the view model uses it for parking). */
+    @Volatile var gate: (ByteArray) -> Boolean = { true }
+
     suspend fun send(frame: ByteArray, quiet: Boolean = false): Boolean = writeMutex.withLock {
+        if (!gate(frame)) return false
         val g = gatt ?: return false
         val c = cmdChar ?: return false
         val writeType = if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0)

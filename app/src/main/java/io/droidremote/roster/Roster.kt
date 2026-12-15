@@ -26,6 +26,8 @@ data class SavedDroid(
     val lastConnectedAt: Long = 0L,
     /** What it looks like, entered by hand; null until the owner fills in the build sheet. */
     val build: DroidBuild? = null,
+    /** Parked: the wheels are locked so it can sit on a shelf. Kept per droid, across restarts. */
+    val parked: Boolean = false,
 ) {
     /** The saved build, or a stand-in guessed from its personality chip. */
     val buildOrGuess: DroidBuild get() = build ?: DroidBuild.forPersonality(personality)
@@ -64,6 +66,7 @@ object RosterCodec {
                     put("affiliation", d.affiliation)
                     put("claimedAt", d.claimedAt)
                     put("lastConnectedAt", d.lastConnectedAt)
+                    if (d.parked) put("parked", true)
                     put("calibration", JSONObject().apply {
                         val c = d.calibration
                         put("driveStart", c.driveStart); put("domeStart", c.domeStart)
@@ -94,6 +97,7 @@ object RosterCodec {
                     affiliation = d.optInt("affiliation", -1),
                     claimedAt = d.optLong("claimedAt", 0L),
                     lastConnectedAt = d.optLong("lastConnectedAt", 0L),
+                    parked = d.optBoolean("parked", false),
                     calibration = Calibration(
                         driveStart = c.optInt("driveStart", def.driveStart),
                         domeStart = c.optInt("domeStart", def.domeStart),

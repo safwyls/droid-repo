@@ -221,10 +221,10 @@ private fun TopBar(vm: DroidViewModel, onConnect: () -> Unit) {
                 Spacer(Modifier.width(7.dp))
                 Text(
                     when (state) {
-                        LinkState.DISCONNECTED -> roster.active?.let { "${it.name}, not connected" } ?: "No droid claimed yet"
+                        LinkState.DISCONNECTED -> roster.active?.let { "${it.name}, not connected${if (it.parked) ", parked" else ""}" } ?: "No droid claimed yet"
                         LinkState.CONNECTING -> "Connecting to ${name ?: "droid"}"
                         LinkState.HANDSHAKING -> "Pairing with ${name ?: "droid"}"
-                        LinkState.READY -> name ?: "Connected"
+                        LinkState.READY -> (name ?: "Connected") + if (roster.active?.parked == true) ", parked" else ""
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (state == LinkState.READY) Batuu.Verdigris else Batuu.Dust,
@@ -412,21 +412,23 @@ private fun DriveTab(vm: DroidViewModel) {
     val settings by vm.settings.collectAsState()
     val mix = settings.mix
     val domeStick = mix.domeOnOwnStick
+    val roster by vm.roster.collectAsState()
+    val parked = roster.active?.parked == true
     val dz = settings.deadzone
     BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
         val landscape = maxWidth > maxHeight
         val left: @Composable (Modifier) -> Unit = { m ->
             when (mix) {
-                MixMode.ARCADE -> LabeledDial(m, "Drive", landscape) { dm -> Joystick(dm, StickAxes.BOTH, "Drive", dz) { x, y -> vm.setArcade(x, y) } }
-                MixMode.SPLIT -> LabeledDial(m, "Forward / back", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Forward and back", dz) { _, y -> vm.setSplit(y, null) } }
-                MixMode.TANK -> LabeledDial(m, "Left wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Left wheel", dz) { _, y -> vm.setTank(y, null) } }
+                MixMode.ARCADE -> LabeledDial(m, "Drive", landscape) { dm -> Joystick(dm, StickAxes.BOTH, "Drive", dz, parked) { x, y -> vm.setArcade(x, y) } }
+                MixMode.SPLIT -> LabeledDial(m, "Forward / back", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Forward and back", dz, parked) { _, y -> vm.setSplit(y, null) } }
+                MixMode.TANK -> LabeledDial(m, "Left wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Left wheel", dz, parked) { _, y -> vm.setTank(y, null) } }
             }
         }
         val right: @Composable (Modifier) -> Unit = { m ->
             when (mix) {
                 MixMode.ARCADE -> LabeledDial(m, "Dome", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Dome", dz) { x, _ -> vm.setDome(x) } }
-                MixMode.SPLIT -> LabeledDial(m, "Steer", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Steer", dz) { x, _ -> vm.setSplit(null, x) } }
-                MixMode.TANK -> LabeledDial(m, "Right wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Right wheel", dz) { _, y -> vm.setTank(null, y) } }
+                MixMode.SPLIT -> LabeledDial(m, "Steer", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Steer", dz, parked) { x, _ -> vm.setSplit(null, x) } }
+                MixMode.TANK -> LabeledDial(m, "Right wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Right wheel", dz, parked) { _, y -> vm.setTank(null, y) } }
             }
         }
         if (landscape) {
@@ -484,7 +486,25 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, domeStick: Boo
     val settings by vm.settings.collectAsState()
     val routine by vm.routineRunning.collectAsState()
     Column(modifier.verticalScroll(rememberScrollState())) {
-        StopPlate(if (routine != null) "Stop $routine" else "Stop", { vm.emergencyStop() }, Modifier.fillMaxWidth())
+        val roster by vm.roster.collectAsState()
+        val active = roster.active
+        val parked = active?.parked == true
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StopPlate(if (routine != null) "Stop $routine" else "Stop", { vm.emergencyStop() }, Modifier.weight(1f))
+            if (active != null) {
+                Spacer(Modifier.width(10.dp))
+                Lamp(parked, Batuu.Ochre, 8.dp, Modifier.padding(bottom = 6.dp))
+                Spacer(Modifier.width(6.dp))
+                KeyCap(
+                    { vm.setParked(!parked) },
+                    Modifier.semantics { stateDescription = if (parked) "on" else "off" },
+                    tone = Tone.Metal, latched = parked, role = Role.Switch, contentAlignment = Alignment.Center, minHeight = 64.dp,
+                ) {
+                    Text("Parked", style = MaterialTheme.typography.labelLarge, color = if (parked) Batuu.Canvas else Batuu.Dust)
+                }
+            }
+        }
+        if (parked) Hint("Wheels locked so it stays put. The dome, sounds and lights still work.", Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(6.dp))
         if (domeStick) {
             Text("Dome", style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)

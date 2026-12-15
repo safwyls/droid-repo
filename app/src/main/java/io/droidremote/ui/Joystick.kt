@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,16 +42,21 @@ fun Joystick(
     axes: StickAxes = StickAxes.BOTH,
     label: String = "",
     deadzone: Float = 0.08f,
+    /** Locked sticks are dimmed and ignore touches (a parked droid's wheel sticks). */
+    locked: Boolean = false,
     onMove: (Float, Float) -> Unit,
 ) {
     var knob by remember { mutableStateOf(Offset.Zero) } // normalised -1..1, y down
     val move by rememberUpdatedState(onMove)
+    LaunchedEffect(locked) { if (locked) knob = Offset.Zero }
 
     Box(
         modifier
             .aspectRatio(1f)
-            .semantics { contentDescription = "$label stick" }
-            .pointerInput(axes) {
+            .alpha(if (locked) 0.35f else 1f)
+            .semantics { contentDescription = if (locked) "$label stick, locked while parked" else "$label stick" }
+            .pointerInput(axes, locked) {
+                if (locked) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val id = down.id

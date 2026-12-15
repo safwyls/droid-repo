@@ -65,6 +65,29 @@ object AudioOp {
 
 enum class Motor(val id: Int) { LEFT(0), RIGHT(1), HEAD(2) }
 
+/**
+ * A parked droid mustn't roll off its shelf. Held back while parked: any wheel motor frame with a speed
+ * above zero, and the droid's own scripts, which can move it. Stops (speed 0), the dome, sounds and
+ * lights still go through, as does the chirp sent on connect.
+ */
+object Parking {
+    private const val CONNECT_CHIRP = 0x11
+
+    fun blocks(frame: ByteArray): Boolean {
+        if (frame.size < 5 || frame[1].toInt() != 0) return false // multipurpose frames: dome, audio, lights
+        val payload = { i: Int -> frame.getOrNull(4 + i)?.toInt()?.and(0xFF) }
+        return when (frame[2].toInt() and 0xFF) {
+            CommandId.MOTOR -> {
+                val motor = (payload(0) ?: return false) and 0x0F
+                val speed = payload(1) ?: 0
+                (motor == Motor.LEFT.id || motor == Motor.RIGHT.id) && speed > 0
+            }
+            CommandId.SCRIPT -> payload(0) != CONNECT_CHIRP
+            else -> false
+        }
+    }
+}
+
 enum class Direction(val nibble: Int) { FORWARD(0x0), BACKWARD(0x8) }
 
 /** R-unit LED bitmask values (pyDroidDepot). */

@@ -6,7 +6,7 @@ An Android controller for Galaxy's Edge Droid Depot droids, built on community r
 
 ## What it does
 
-- **Drive**: two touch sticks (one stick: drive + dome; split: forward/back + steering; or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support.
+- **Drive**: two touch sticks (one stick: drive + dome; split: forward/back + steering; or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support. A **Parked** key beside Stop locks the wheels, for a droid on a shelf: it's kept per droid across restarts, the wheel sticks lock, and the app holds back every wheel frame above zero speed, from the sticks, the gamepad, routines and the console, plus the droid's own scripts, which can move it. Stops, the dome, sounds and lights still go through.
 - **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track.
 - **Build sheet**: pick the droid's line, part shapes, colors and accessories, and the app draws it to match.
 - **Lights**: dome and accessory lights on and off from keys, or handed back to the droid's own animation. A light check finds which lights each dome shows, and where. Above the keys, tap the drawn droid to turn its dome, play a sound or light its jets and blasters.
@@ -58,7 +58,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## How sure each part is
 
-Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (68 tests). Nothing has been run against a droid yet. These parts are the least certain:
+Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (73 tests). Nothing has been run against a droid yet. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
 - **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.

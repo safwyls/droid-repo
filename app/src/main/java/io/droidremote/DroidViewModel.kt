@@ -19,6 +19,7 @@ import io.droidremote.protocol.Direction
 import io.droidremote.protocol.DroidNotification
 import io.droidremote.protocol.Frames
 import io.droidremote.protocol.Motor
+import io.droidremote.protocol.Parking
 import io.droidremote.protocol.PRESET_ROUTINES
 import io.droidremote.protocol.RoutineParser
 import io.droidremote.protocol.SpeedCurve
@@ -192,6 +193,11 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         _roster.value.active?.let { applyCalibration(it.calibration) }
+        link.gate = { f ->
+            val held = isParked() && Parking.blocks(f)
+            if (held) log("Held: ${_roster.value.active?.name ?: "the droid"} is parked")
+            !held
+        }
         if (!prefs.contains("top_from_start")) {
             // 0.6 and earlier measured top speed from zero; keep the same absolute speed on the new scale.
             val s = _settings.value
@@ -544,6 +550,20 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setDome(x: Float) { manualDome = x.coerceIn(-1f, 1f) }
 
+    private fun isParked() = _roster.value.active?.parked == true
+
+    /** Lock or free the active droid's wheels. Locking stops them at once. */
+    fun setParked(on: Boolean) {
+        val a = _roster.value.active ?: return
+        if (on) {
+            manualLeft = 0f; manualRight = 0f; splitThrottle = 0f; splitTurn = 0f
+            routineLeft = 0; routineRight = 0
+            if (_calibration.value?.first == CalTarget.DRIVE) cancelCalibration()
+        }
+        saveRoster(_roster.value.update(a.address) { it.copy(parked = on) })
+        log(if (on) "${a.name} parked: wheels locked" else "${a.name} unparked")
+    }
+
     private var nudgeJob: Job? = null
 
     /** A short turn of the dome for a tap: [dir] -1 left, 1 right. */
@@ -563,6 +583,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startCalibration(target: CalTarget) {
         if (link.state.value != LinkState.READY) { log("Connect to a droid first"); return }
+        if (target == CalTarget.DRIVE && isParked()) { log("Unpark the droid to set its drive start power"); return }
         routineJob?.cancel(); _routineRunning.value = null
         calJob?.cancel()
         calJob = viewModelScope.launch {
@@ -617,6 +638,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
                     SpeedCurve.map(manualDome, s.domeStart, domeTop, s.deadzone, s.expo),
                 )
             }
+            if (isParked()) { targets[0] = 0; targets[1] = 0 }
             if (s.swapWheels) { val t = targets[0]; targets[0] = targets[1]; targets[1] = t }
             if (s.invertDome) targets[2] = -targets[2]
             for (i in 0..2) {
