@@ -1,6 +1,5 @@
 package io.droidremote.art
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import io.droidremote.roster.Accessory
 import io.droidremote.roster.BodyStyle
@@ -21,8 +20,7 @@ import io.droidremote.roster.Slot
  *    anything else keep their own colours. `glass` is a clear-plastic overlay.
  *  - optional `anchor` rect: the part of the drawing that should fill the part's slot. Without it the
  *    whole viewBox is used.
- *  - optional `led-left`, `led-mid`, `led-right` circles (or rects) on domes mark the lights.
- * Markers must sit outside any transformed group, in viewBox units.
+ * The anchor must sit outside any transformed group, in viewBox units.
  */
 
 /** How a part's drawing is fitted into its slot on the 100 x 110 droid grid. */
@@ -85,20 +83,18 @@ enum class ArtKey(val names: List<String>, val label: String, val place: Place) 
 }
 
 /** Markers read from one SVG. */
-data class ArtMarks(val viewBox: Rect, val anchor: Rect?, val leds: Map<String, Offset>, val hasGlass: Boolean) {
+data class ArtMarks(val viewBox: Rect, val anchor: Rect?, val hasGlass: Boolean) {
     val fit: Rect get() = anchor ?: viewBox
 
     companion object {
-        private val TAG = Regex("""<\s*(svg|circle|ellipse|rect|g)\b([^>]*)>""", RegexOption.IGNORE_CASE)
+        private val TAG = Regex("""<\s*(svg|rect|g)\b([^>]*)>""", RegexOption.IGNORE_CASE)
         private val ATTR = Regex("""([\w:-]+)\s*=\s*["']([^"']*)["']""")
-        val LED_IDS = listOf("led-left", "led-mid", "led-right")
 
         /** Null when there's no usable size; the file is rejected then. */
         fun parse(svg: String): ArtMarks? {
             var viewBox: Rect? = null
             var anchor: Rect? = null
             var glass = false
-            val leds = mutableMapOf<String, Offset>()
             TAG.findAll(svg).forEach { m ->
                 val tag = m.groupValues[1].lowercase()
                 val a = ATTR.findAll(m.groupValues[2]).associate { it.groupValues[1] to it.groupValues[2] }
@@ -110,16 +106,12 @@ data class ArtMarks(val viewBox: Rect, val anchor: Rect?, val leds: Map<String, 
                 }
                 val id = a["id"] ?: return@forEach
                 if (id == "glass") glass = true
-                when (tag) {
-                    "circle", "ellipse" -> if (id in LED_IDS) leds[id] = Offset(f("cx") ?: 0f, f("cy") ?: 0f)
-                    "rect" -> {
-                        val x = f("x") ?: 0f; val y = f("y") ?: 0f; val w = f("width") ?: 0f; val h = f("height") ?: 0f
-                        if (id == "anchor" && w > 0 && h > 0) anchor = Rect(x, y, x + w, y + h)
-                        if (id in LED_IDS) leds[id] = Offset(x + w / 2f, y + h / 2f)
-                    }
+                if (tag == "rect" && id == "anchor") {
+                    val x = f("x") ?: 0f; val y = f("y") ?: 0f; val w = f("width") ?: 0f; val h = f("height") ?: 0f
+                    if (w > 0 && h > 0) anchor = Rect(x, y, x + w, y + h)
                 }
             }
-            return viewBox?.let { ArtMarks(it, anchor, leds, glass) }
+            return viewBox?.let { ArtMarks(it, anchor, glass) }
         }
     }
 }
@@ -135,11 +127,6 @@ object ArtLayout {
         val vbLeft = left - (fit.left - m.viewBox.left) * scale
         val vbTop = fitTop - (fit.top - m.viewBox.top) * scale
         return Rect(vbLeft, vbTop, vbLeft + m.viewBox.width * scale, vbTop + m.viewBox.height * scale)
-    }
-
-    fun toGrid(m: ArtMarks, vp: Rect, pt: Offset): Offset {
-        val s = vp.width / m.viewBox.width
-        return Offset(vp.left + (pt.x - m.viewBox.left) * s, vp.top + (pt.y - m.viewBox.top) * s)
     }
 }
 

@@ -1,6 +1,5 @@
 package io.droidremote.art
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import io.droidremote.roster.DroidBuild
 import io.droidremote.roster.PartsCatalog
@@ -16,9 +15,7 @@ class ArtSpecTest {
         <svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80">
           <g id="body" fill="#fff"><path d="M1 79V61a59 59 0 0 1 118 0V79Z"/></g>
           <g id="accent" fill="#fff"><rect x="1" y="67" width="118" height="5"/></g>
-          <circle id="led-left" cx="30" cy="50" r="4"/>
-          <rect id="led-mid" x="56" y="46" width="8" height="8"/>
-          <circle id='led-right' cx='90' cy='50' r='4'/>
+          <g id="glass" opacity=".45"><path d="M10 60a50 50 0 0 1 100 0Z"/></g>
         </svg>
     """.trimIndent()
 
@@ -37,11 +34,8 @@ class ArtSpecTest {
     @Test fun readsViewBoxAndMarkers() {
         val m = ArtMarks.parse(dome)!!
         assertEquals(Rect(0f, 0f, 120f, 80f), m.viewBox)
-        assertEquals(Offset(30f, 50f), m.leds["led-left"])
-        assertEquals(Offset(60f, 50f), m.leds["led-mid"])
-        assertEquals(Offset(90f, 50f), m.leds["led-right"])
         assertNull(m.anchor)
-        assertFalse(m.hasGlass)
+        assertTrue(m.hasGlass)
         assertNull(ArtMarks.parse("<svg><g/></svg>"))
         assertEquals(Rect(0f, 0f, 40f, 20f), ArtMarks.parse("""<svg width="40px" height="20"></svg>""")!!.viewBox)
     }
@@ -52,7 +46,8 @@ class ArtSpecTest {
         assertEquals(29f, vp.left, 1e-3f)
         assertEquals(71f, vp.right, 1e-3f)
         assertEquals(40f, vp.bottom, 1e-3f)
-        assertEquals(Offset(39.5f, 29.5f), ArtLayout.toGrid(m, vp, Offset(30f, 50f)).let { Offset(Math.round(it.x * 10) / 10f, Math.round(it.y * 10) / 10f) })
+        // 120 wide scaled into 42 is x0.35, so the drawing is 28 tall
+        assertEquals(12f, vp.top, 1e-3f)
     }
 
     @Test fun anchorPicksThePartThatFillsTheSlot() {
@@ -62,7 +57,8 @@ class ArtSpecTest {
         val s = 42f / 80f
         assertEquals(29f - 10f * s, vp.left, 1e-3f)
         assertEquals(92f, vp.top + 200f * s, 1e-3f)
-        assertEquals(92f - 160f * s, ArtLayout.toGrid(m, vp, Offset(0f, 40f)).y, 1e-3f)
+        // the anchor's top edge lands where a 160-unit body standing on the skirt line reaches
+        assertEquals(92f - 160f * s, vp.top + 40f * s, 1e-3f)
     }
 
     @Test fun legsFitToHeightAndCentre() {

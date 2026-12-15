@@ -57,6 +57,10 @@ import io.droidremote.DroidViewModel
 import io.droidremote.MixMode
 import io.droidremote.ClaimUi
 import io.droidremote.BuildEdit
+import io.droidremote.LightCheck
+import io.droidremote.roster.DOME_LIGHT_BITS
+import io.droidremote.roster.DomeLights
+import io.droidremote.roster.LightSpot
 import io.droidremote.roster.Accessory
 import io.droidremote.roster.DroidBuild
 import io.droidremote.roster.DroidLine
@@ -539,13 +543,15 @@ private fun LightsTab(vm: DroidViewModel) {
     val roster by vm.roster.collectAsState()
     val active = roster.active
     val build = active?.buildOrGuess ?: DroidBuild()
-    val head = listOf(RUnitLed.HEAD_LEFT to "Left", RUnitLed.HEAD_MIDDLE to "Middle", RUnitLed.HEAD_RIGHT to "Right")
+    val checks by vm.domeLights.collectAsState()
+    val check by vm.lightCheck.collectAsState()
+    val link by vm.linkState.collectAsState()
     val acc = listOf(RUnitLed.ACCESSORY_LEFT to "Left", RUnitLed.ACCESSORY_RIGHT to "Right")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Box(Modifier.fillMaxWidth().plate(Batuu.StoneDeep, 12.dp).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
             DroidFigure(
                 build, Modifier.height(300.dp), lit = on,
-                description = "Drawing of ${active?.name ?: "the droid"}. Its parts are buttons; use the actions to switch lights, turn the dome or play a sound.",
+                description = "Drawing of ${active?.name ?: "the droid"}. Its parts are buttons; use the actions to turn the dome or play a sound.",
             ) { z ->
                 when (z) {
                     DroidZone.DOME_LEFT -> vm.nudgeDome(-1)
@@ -557,9 +563,8 @@ private fun LightsTab(vm: DroidViewModel) {
         }
         Hint(
             buildString {
-                append("Tap a dome light to switch it. Tap either side of the dome to turn it, or the body for a sound.")
+                append("Tap either side of the dome to turn it, or the body for a sound.")
                 if (Accessory.JETS in build.accessories || Accessory.BLASTERS in build.accessories) append(" Tap the jets or blasters to light them.")
-                if (!build.line.astromech) append(" The light map comes from R-units, so a BB's head light may not answer.")
             },
             Modifier.padding(top = 8.dp),
         )
@@ -572,10 +577,42 @@ private fun LightsTab(vm: DroidViewModel) {
         }
         Hint("Switching a light takes it out of the droid's own animation. Auto hands them all back.", Modifier.padding(top = 6.dp))
         Heading("Dome")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val fitted = domeLights(build, LocalPartArt.current).mapNotNull { it.ledMask }
-            head.filter { it.first in fitted }.forEach { (mask, label) -> LampToggle(label, on and mask != 0, Modifier.weight(1f)) { vm.toggleLed(mask) } }
-            repeat(head.size - head.count { it.first in fitted }) { Spacer(Modifier.weight(1f)) }
+        val c = check
+        if (c != null) {
+            LightCheckPanel(c, vm)
+        } else {
+            val dome = build.domeStyle
+            val checked = build.line.astromech && dome in checks
+            // Each light where the check saw it, left to right; lights the dome doesn't show are left off.
+            val spots = if (build.line.astromech) DomeLights.spots(dome, checks) else DOME_LIGHT_BITS.associateWith { LightSpot.MID }
+            val shown = DOME_LIGHT_BITS.filter { spots[it] != LightSpot.NONE }.sortedBy { spots[it]!!.ordinal }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                shown.forEach { bit ->
+                    val spot = spots.getValue(bit)
+                    // two lights the owner saw in the same spot get their bit number to tell them apart
+                    val label = when {
+                        !build.line.astromech -> "Bit $bit"
+                        shown.count { spots[it] == spot } > 1 -> "${spot.label} ($bit)"
+                        else -> spot.label
+                    }
+                    LampToggle(label, on and bit != 0, Modifier.weight(1f)) { vm.toggleLed(bit) }
+                }
+                repeat(3 - shown.size) { Spacer(Modifier.weight(1f)) }
+            }
+            if (build.line.astromech) {
+                Hint(
+                    if (checked) "Checked on ${dome.label} domes."
+                    else "Not checked on ${dome.label} domes yet, so these are a guess. The check blinks each light and asks where you see it.",
+                    Modifier.padding(top = 6.dp),
+                )
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PlateButton(if (checked) "Check again" else "Check this dome's lights", vm::startLightCheck, enabled = link == LinkState.READY, tone = if (checked) Tone.Metal else Tone.Ochre)
+                    if (checked) PlateButton("Forget", { vm.forgetDomeLights(dome) })
+                }
+                if (link != LinkState.READY) Hint("Connect to run the check.", Modifier.padding(top = 4.dp))
+            } else {
+                Hint("Which lights a BB's head shows isn't known, so all three bits are here.", Modifier.padding(top = 6.dp))
+            }
         }
         Heading("Accessory port")
         Hint("Only lights with a blaster or thruster plugged in.")
@@ -596,6 +633,50 @@ private fun LightsTab(vm: DroidViewModel) {
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(32, 64, 128).forEach { bit -> LampToggle("Bit $bit", on and bit != 0, Modifier.weight(1f)) { vm.toggleLed(bit) } }
+        }
+    }
+}
+
+/** One light at a time: it blinks on the droid, and the owner says where. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LightCheckPanel(c: LightCheck, vm: DroidViewModel) {
+    Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 10.dp, outline = Batuu.Ochre.copy(alpha = 0.6f)).padding(12.dp)) {
+        if (!c.done) {
+            Text("Light ${c.step + 1} of ${DOME_LIGHT_BITS.size}", style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
+            Text("Where is a light blinking on the dome?", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
+            Hint("Only this one is blinking. Look from the front.")
+            Spacer(Modifier.height(10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(LightSpot.LEFT, LightSpot.MID, LightSpot.RIGHT).forEach { s ->
+                    PlateButton(s.label, { vm.answerLightCheck(s) }, tone = Tone.Bone)
+                }
+                PlateButton("Nothing", { vm.answerLightCheck(LightSpot.NONE) })
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (c.step > 0) PlateButton("Back", vm::lightCheckBack)
+                PlateButton("Cancel", vm::cancelLightCheck)
+            }
+        } else {
+            Text("What the ${c.dome.label} dome shows", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
+            Spacer(Modifier.height(6.dp))
+            DOME_LIGHT_BITS.forEachIndexed { i, bit ->
+                val spot = c.answers[bit] ?: LightSpot.NONE
+                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Lamp(spot != LightSpot.NONE, Batuu.Ochre, 6.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Light ${i + 1}", Modifier.width(70.dp), style = MaterialTheme.typography.bodyMedium, color = Batuu.Canvas)
+                    Text(if (spot == LightSpot.NONE) "Not visible" else spot.label, style = MaterialTheme.typography.bodyMedium, color = Batuu.Dust)
+                }
+            }
+            Hint("Saving applies to every ${c.dome.label} dome, on any droid.", Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlateButton("Save", vm::saveLightCheck, tone = Tone.Ochre)
+                PlateButton("Start over", vm::startLightCheck)
+                PlateButton("Cancel", vm::cancelLightCheck)
+            }
         }
     }
 }

@@ -9,7 +9,7 @@ An Android controller for Galaxy's Edge Droid Depot droids, built on community r
 - **Drive**: two touch sticks (arcade: drive + dome, or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support.
 - **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track.
 - **Build sheet**: pick the droid's line, part shapes, colors and accessories, and the app draws it to match.
-- **Lights**: tap the drawn droid to switch its dome and accessory lights, turn its dome or play a sound, or use the keys below it. Lights can also go back to the droid's own animation.
+- **Lights**: dome and accessory lights on and off from keys, or handed back to the droid's own animation. A light check finds which lights each dome shows, and where. Above the keys, tap the drawn droid to turn its dome, play a sound or light its jets and blasters.
 - **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops) with presets, plus the droid's built-in park-reaction scripts.
 - **Beacons**: the phone broadcasts park location beacons or other-droid beacons, so the droid reacts the way it does in the park.
 - **Console**: send raw hex frames and see notifications (dome limit events, firmware info). This is how to probe unknown commands.
@@ -58,7 +58,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## How sure each part is
 
-Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (66 tests). Nothing has been run against a droid yet. These parts are the least certain:
+Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (68 tests). Nothing has been run against a droid yet. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
 - **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
@@ -109,7 +109,7 @@ The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-
 
 When a droid has no build sheet yet, the Lights tab draws a guess from its personality chip. The default chips name their line (R-Series, BB-Series, C1-Series, A-LT Unit). Color chips fit both R and BB units, so for those the guess is an R-unit.
 
-Control is the same for every line, because the line can't be read from the droid either. The lights follow the dome: the A-LT dome has two, left and middle, so its drawing and Lights tab leave out the right one. The light map comes from R-units, so on a BB the head light may not answer.
+Control is the same for every line, because the line can't be read from the droid either. The drawing leaves the dome lights out, because which lights each dome shows, and where, isn't known yet (see Dome lights below).
 
 ## Custom part art
 
@@ -119,7 +119,6 @@ One drawing per shape covers every colorway. In each SVG:
 
 - the group with `id="body"` takes the colorway's main color, and `id="accent"` its trim color (`main` and `trim` work too, as ids or classes). Anything else, such as a `shading` group, keeps its own colors. Child shapes shouldn't set their own `fill`.
 - a `glass` group is a clear-plastic overlay. For clear colorways (the R3s, the clear A-LT), the body takes the base color and the glass shows at 45% opacity.
-- on domes, circles or rects with `id="led-left"`, `led-mid` and `led-right` mark the three lights. They glow when lit and answer taps. A dome without them has no tappable lights.
 - an optional rect with `id="anchor"` marks the part of the drawing that fills the slot, for example the body without the dome ring drawn above it. Without one, the whole viewBox is used.
 - put markers at the top level, in viewBox units, not inside a transformed group.
 
@@ -169,6 +168,10 @@ In Setup:
 The droid's motors stall (they hum without turning) below a minimum speed value. The sticks map any movement past the deadzone onto start power → top speed, so there's no dead stretch at the bottom of the stick. To measure start power, open Setup and hold a calibrate button: the speed rises slowly, and letting go when the motor turns saves the value. Routine speeds below start power are raised to it.
 
 ## LEDs
+
+### Dome lights
+
+The droid has three dome light bits (1, 2, 4, from pyDroidDepot). Every dome seems to sit over the same light board, with the shell's openings deciding what shows through, and nobody has published which dome shows which. So the Lights tab has a check: connected, tap **Check this dome's lights**. The app blinks one bit at a time, with the others held off, and you say where you see it: left, middle, right or nothing. The answers are saved for that dome shape, on every droid that has one. After that, the dome keys show only the lights that dome has, named by where they appear. Until a dome is checked, the keys assume all three, except the A-LT dome, which has only left and middle.
 
 Accessory LEDs (mask 8/16) are in the accessory port and need the jet or blaster attachments plugged in. Both light up and have their own sound groups (11 blaster, 12 thruster). Which side is 8 and which is 16 is unverified. The LED masks come from pyDroidDepot alone. The Lights tab has probe buttons for the unmapped bits 32/64/128.
 

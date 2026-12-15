@@ -28,6 +28,10 @@ import io.droidremote.protocol.toHex
 import io.droidremote.protocol.RUnitLed
 import io.droidremote.roster.Calibration
 import io.droidremote.roster.DroidBuild
+import io.droidremote.roster.DOME_LIGHT_BITS
+import io.droidremote.roster.DomeLights
+import io.droidremote.roster.DomeStyle
+import io.droidremote.roster.LightSpot
 import io.droidremote.roster.Designations
 import io.droidremote.roster.Roster
 import io.droidremote.roster.RosterCodec
@@ -87,6 +91,12 @@ data class ClaimUi(
     /** Skipped the build sheet: save the droid without one. */
     val buildSkipped: Boolean = false,
 )
+
+/** The dome light check in progress: which light is blinking, and what the owner said about the earlier ones. */
+data class LightCheck(val dome: DomeStyle, val step: Int = 0, val answers: Map<Int, LightSpot> = emptyMap()) {
+    val bit: Int? get() = DOME_LIGHT_BITS.getOrNull(step)
+    val done: Boolean get() = step >= DOME_LIGHT_BITS.size
+}
 
 /** Editing the build sheet of a droid that's already claimed. */
 data class BuildEdit(val address: String, val name: String, val build: DroidBuild)
@@ -164,6 +174,13 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     val useArt: StateFlow<Boolean> = _useArt
     private val _artReport = MutableStateFlow<String?>(null)
     val artReport: StateFlow<String?> = _artReport
+
+    // ---- which lights each dome shape shows, from the owner's checks ----
+    private val _domeLights = MutableStateFlow(DomeLights.decode(prefs.getString("dome_lights", null)))
+    val domeLights: StateFlow<Map<DomeStyle, Map<Int, LightSpot>>> = _domeLights
+    private val _lightCheck = MutableStateFlow<LightCheck?>(null)
+    val lightCheck: StateFlow<LightCheck?> = _lightCheck
+    private var blinkJob: Job? = null
 
     init {
         _roster.value.active?.let { applyCalibration(it.calibration) }
@@ -673,6 +690,72 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun runScript(id: Int) = fire(Frames.script(id))
+
+    // ---------------- dome light check ----------------
+
+    /** Blink each dome light in turn and ask the owner where it shows. Saved per dome shape. */
+    fun startLightCheck() {
+        val b = _roster.value.active?.buildOrGuess ?: return
+        if (!b.line.astromech) return
+        if (link.state.value != LinkState.READY) { log("Connect to a droid first"); return }
+        _lightCheck.value = LightCheck(b.domeStyle)
+        blink(DOME_LIGHT_BITS.first())
+    }
+
+    fun answerLightCheck(spot: LightSpot) {
+        val c = _lightCheck.value ?: return
+        val bit = c.bit ?: return
+        val next = c.copy(step = c.step + 1, answers = c.answers + (bit to spot))
+        _lightCheck.value = next
+        next.bit?.let(::blink) ?: stopBlink()
+    }
+
+    fun lightCheckBack() {
+        val c = _lightCheck.value ?: return
+        if (c.step == 0) return
+        val prev = c.copy(step = c.step - 1)
+        _lightCheck.value = prev
+        prev.bit?.let(::blink)
+    }
+
+    fun saveLightCheck() {
+        val c = _lightCheck.value?.takeIf { it.done } ?: return
+        setDomeLights(_domeLights.value + (c.dome to c.answers))
+        _lightCheck.value = null
+        log("Dome lights saved for ${c.dome.label} domes: " + DOME_LIGHT_BITS.joinToString(", ") { "bit $it ${c.answers[it]?.label?.lowercase()}" })
+    }
+
+    fun cancelLightCheck() {
+        _lightCheck.value = null
+        stopBlink()
+    }
+
+    fun forgetDomeLights(s: DomeStyle) = setDomeLights(_domeLights.value - s)
+
+    private fun setDomeLights(m: Map<DomeStyle, Map<Int, LightSpot>>) {
+        _domeLights.value = m
+        prefs.edit { putString("dome_lights", DomeLights.encode(m)) }
+    }
+
+    /** Only [bit] blinks; every other dome light is held off so there's no doubt which one it is. */
+    private fun blink(bit: Int) {
+        blinkJob?.cancel()
+        _ledsOn.value = 0
+        blinkJob = viewModelScope.launch {
+            link.send(Frames.disableHeadLeds(RUnitLed.ALL))
+            link.send(Frames.ledOff(RUnitLed.ALL))
+            while (isActive) {
+                link.send(Frames.ledOn(bit)); delay(350)
+                link.send(Frames.ledOff(bit)); delay(350)
+            }
+        }
+    }
+
+    private fun stopBlink() {
+        blinkJob?.cancel()
+        blinkJob = null
+        fire(Frames.ledOff(RUnitLed.ALL), Frames.enableHeadLeds(0xFF))
+    }
 
     fun requestFirmware() = fire(Frames.firmwareInfo())
 

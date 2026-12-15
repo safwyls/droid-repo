@@ -49,19 +49,17 @@ import io.droidremote.roster.Swatch
 
 /** Parts of the drawing that answer a tap. */
 enum class DroidZone(val label: String) {
-    LED_LEFT("left dome light"),
-    LED_MID("middle dome light"),
-    LED_RIGHT("right dome light"),
     DOME_LEFT("turn dome left"),
     DOME_RIGHT("turn dome right"),
     BODY("play a sound"),
     ACC_LEFT("left accessory light"),
     ACC_RIGHT("right accessory light");
 
+    /*
+     * Dome lights aren't on the drawing: which dome shows which light, and where, isn't known yet.
+     * They're switched from the keys on the Lights tab instead.
+     */
     val ledMask: Int? get() = when (this) {
-        LED_LEFT -> RUnitLed.HEAD_LEFT
-        LED_MID -> RUnitLed.HEAD_MIDDLE
-        LED_RIGHT -> RUnitLed.HEAD_RIGHT
         ACC_LEFT -> RUnitLed.ACCESSORY_LEFT
         ACC_RIGHT -> RUnitLed.ACCESSORY_RIGHT
         else -> null
@@ -77,14 +75,11 @@ private val JetMetal = Color(0xFF7D8289)
 private val JetBlue = Color(0xFF2B3B5C)
 private val Flame = Color(0xFF5FD3CF)
 private val Muzzle = Color(0xFFE8553F)
-private val DomeLamp = Color(0xFFE9B44C)
 
 private fun sw(id: String): Swatch = PartColors[id]
 private fun color(id: String) = Color(sw(id).argb.toInt())
 private fun darker(c: Color, t: Float) = lerpColor(c, Color.Black, t)
 private fun lighter(c: Color, t: Float) = lerpColor(c, Color.White, t)
-
-private val BB_LAMP = Offset(59.5f, 37f)
 
 private fun accRect(b: DroidBuild, left: Boolean): Rect? {
     val r = when {
@@ -96,27 +91,12 @@ private fun accRect(b: DroidBuild, left: Boolean): Rect? {
     return if (left) r else Rect(GW - r.right, r.top, GW - r.left, r.bottom)
 }
 
-private val DOME_LIGHTS = listOf(DroidZone.LED_LEFT, DroidZone.LED_MID, DroidZone.LED_RIGHT)
-
-/** The dome lights a build has, in left-to-right order: an A-LT dome has no right light. */
-fun domeLights(b: DroidBuild, art: PartArt? = null): List<DroidZone> =
-    if (b.line.astromech) DOME_LIGHTS.filter { it in domeLeds(b, art) } else listOf(DroidZone.LED_MID)
-
 /** Owner-supplied part art, provided once at the top of the app. Null draws everything built in. */
 val LocalPartArt = staticCompositionLocalOf<PartArt?> { null }
 
-/** Dome lights on the grid: from the owner's markers when their dome art is in use, else built in. */
-fun domeLeds(b: DroidBuild, art: PartArt?): Map<DroidZone, Offset> {
-    val piece = art?.forSlot(b, Slot.DOME)?.second ?: return ledPos(b.domeStyle)
-    val vp = ArtLayout.viewport(piece.marks, ArtKey.dome(b.domeStyle).place)
-    val ids = mapOf("led-left" to DroidZone.LED_LEFT, "led-mid" to DroidZone.LED_MID, "led-right" to DroidZone.LED_RIGHT)
-    return piece.marks.leds.mapNotNull { (id, pt) -> ids[id]?.let { it to ArtLayout.toGrid(piece.marks, vp, pt) } }.toMap()
-}
-
 /** Which zone a point on the 100 x 110 grid lands in, given what's fitted. */
-fun hitZone(b: DroidBuild, p: Offset, art: PartArt? = null): DroidZone? {
+fun hitZone(b: DroidBuild, p: Offset): DroidZone? {
     if (b.line.astromech) {
-        domeLeds(b, art).forEach { (z, c) -> if ((p - c).getDistance() < 5f) return z }
         if (Accessory.BLASTERS in b.accessories || Accessory.JETS in b.accessories) {
             if (accRect(b, true)!!.inflate(2f).contains(p)) return DroidZone.ACC_LEFT
             if (accRect(b, false)!!.inflate(2f).contains(p)) return DroidZone.ACC_RIGHT
@@ -124,7 +104,6 @@ fun hitZone(b: DroidBuild, p: Offset, art: PartArt? = null): DroidZone? {
         if (p.y in 11f..40f && p.x in 28f..72f) return if (p.x < 50f) DroidZone.DOME_LEFT else DroidZone.DOME_RIGHT
         if (p.y in 40f..93f && p.x in 28f..72f) return DroidZone.BODY
     } else {
-        if ((p - BB_LAMP).getDistance() < 5.5f) return DroidZone.LED_MID
         if (p.y in 18f..44f && p.x in 32f..68f) return if (p.x < 50f) DroidZone.DOME_LEFT else DroidZone.DOME_RIGHT
         if ((p - Offset(50f, 72f)).getDistance() < 31f) return DroidZone.BODY
     }
@@ -132,8 +111,7 @@ fun hitZone(b: DroidBuild, p: Offset, art: PartArt? = null): DroidZone? {
 }
 
 /** Zones this build actually offers, in reading order, for TalkBack actions. */
-fun zonesFor(b: DroidBuild, art: PartArt? = null): List<DroidZone> = buildList {
-    addAll(domeLights(b, art))
+fun zonesFor(b: DroidBuild): List<DroidZone> = buildList {
     add(DroidZone.DOME_LEFT); add(DroidZone.DOME_RIGHT); add(DroidZone.BODY)
     if (b.line.astromech && (Accessory.BLASTERS in b.accessories || Accessory.JETS in b.accessories)) {
         add(DroidZone.ACC_LEFT); add(DroidZone.ACC_RIGHT)
@@ -155,10 +133,9 @@ fun DroidFigure(
     val tap by rememberUpdatedState(onTap)
     val current by rememberUpdatedState(build)
     val art = LocalPartArt.current
-    val currentArt by rememberUpdatedState(art)
     var m = modifier.aspectRatio(GW / GH).semantics {
         contentDescription = description
-        if (onTap != null) customActions = zonesFor(build, art).map { z ->
+        if (onTap != null) customActions = zonesFor(build).map { z ->
             CustomAccessibilityAction(z.label.replaceFirstChar { it.uppercase() }) { tap?.invoke(z); true }
         }
     }
@@ -166,7 +143,7 @@ fun DroidFigure(
         detectTapGestures { p ->
             val s = minOf(size.width / GW, size.height / GH)
             val o = Offset((size.width - GW * s) / 2f, (size.height - GH * s) / 2f)
-            hitZone(current, (p - o) / s, currentArt)?.let { tap?.invoke(it) }
+            hitZone(current, (p - o) / s)?.let { tap?.invoke(it) }
         }
     }
     Canvas(m) {
@@ -176,7 +153,7 @@ fun DroidFigure(
             scale(s, s, Offset.Zero)
         }) {
             drawOval(Color.Black.copy(alpha = 0.35f), Offset(12f, 101f), Size(76f, 6f))
-            if (build.line.astromech) astromech(build, lit, art) else bbUnit(build, lit)
+            if (build.line.astromech) astromech(build, lit, art) else bbUnit(build)
         }
     }
 }
@@ -198,7 +175,7 @@ fun PartThumb(build: DroidBuild, slot: Slot, modifier: Modifier = Modifier) {
         }) {
             clipRect(region.left, region.top, region.right, region.bottom) {
                 when (slot) {
-                    Slot.DOME -> dome(build, 0, art)
+                    Slot.DOME -> dome(build, art)
                     Slot.BODY -> { skirt(build, art); body(build, art) }
                     Slot.LEGS -> { center(build, art); legs(build, leftOnly = true, art = art) }
                 }
@@ -253,15 +230,6 @@ private fun rrect(l: Float, t: Float, r: Float, b: Float, rad: Float) = Path().a
     addRoundRect(androidx.compose.ui.geometry.RoundRect(l, t, r, b, androidx.compose.ui.geometry.CornerRadius(rad)))
 }
 
-private fun DrawScope.lamp(c: Offset, on: Boolean, col: Color, r: Float = 2.6f) {
-    if (on) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.75f), col.copy(alpha = 0.25f), Color.Transparent), c, r * 4.5f), r * 4.5f, c)
-    drawCircle(Brush.linearGradient(listOf(Color(0xFFE9E3D8), Color(0xFF5E5850), Color(0xFFC9C2B6)), c - Offset(r, r), c + Offset(r, r)), r * 1.35f, c)
-    val lens = if (on) Brush.radialGradient(listOf(lighter(col, 0.8f), col, darker(col, 0.35f)), c - Offset(r * .3f, r * .3f), r * 1.4f)
-    else Brush.radialGradient(listOf(darker(col, 0.62f), darker(col, 0.88f)), c - Offset(r * .3f, r * .3f), r * 1.4f)
-    drawCircle(lens, r, c)
-    drawCircle(Color.White.copy(alpha = if (on) 0.7f else 0.25f), r * 0.28f, c - Offset(r * 0.35f, r * 0.38f))
-}
-
 private fun DrawScope.eye(c: Offset, r: Float) {
     drawCircle(Outline, r * 1.25f, c)
     drawCircle(Brush.radialGradient(listOf(Color(0xFF3B4A57), Color(0xFF0B0D10)), c - Offset(r * .3f, r * .3f), r * 1.2f), r, c)
@@ -277,7 +245,7 @@ private fun DrawScope.astromech(b: DroidBuild, lit: Int, art: PartArt?) {
     center(b, art)
     body(b, art)
     legs(b, art = art)
-    dome(b, lit, art)
+    dome(b, art)
     if (Accessory.ARMS in b.accessories) arms(b, art)
     accessories(b, lit)
 }
@@ -500,23 +468,17 @@ private fun domeTop(s: DomeStyle) = when (s) {
     DomeStyle.R5, DomeStyle.C_FLAT -> 20f; DomeStyle.R6, DomeStyle.C_ROUND -> 21f; DomeStyle.R0 -> 25f
 }
 
-/** Where each dome carries its three lights. */
-internal fun ledPos(s: DomeStyle): Map<DroidZone, Offset> {
-    fun row(y: Float, vararg x: Float) = mapOf(DroidZone.LED_LEFT to Offset(x[0], y), DroidZone.LED_MID to Offset(x[1], y), DroidZone.LED_RIGHT to Offset(x[2], y))
-    return when (s) {
-        DomeStyle.R5 -> row(27.5f, 41f, 50f, 59f)
-        DomeStyle.C_FLAT -> row(30f, 37f, 45f, 53f)
-        DomeStyle.C_ROUND -> row(31.5f, 36f, 44f, 52f)
-        DomeStyle.R0 -> row(36.5f, 39f, 50f, 61f)
-        DomeStyle.ALT -> row(33.2f, 38f, 46f, 62f) - DroidZone.LED_RIGHT // the A-LT dome has only two
-        else -> row(34.5f, 39f, 50f, 61f)
-    }
+/** Sensor sockets on domes that have no eye: plain detail, not lights. */
+private fun sockets(s: DomeStyle): List<Offset> = when (s) {
+    DomeStyle.R5 -> listOf(Offset(41f, 27.5f), Offset(50f, 27.5f), Offset(59f, 27.5f))
+    DomeStyle.C_FLAT -> listOf(Offset(37f, 30f), Offset(45f, 30f), Offset(53f, 30f))
+    DomeStyle.C_ROUND -> listOf(Offset(36f, 31.5f), Offset(44f, 31.5f), Offset(52f, 31.5f))
+    else -> emptyList()
 }
 
-private fun DrawScope.dome(b: DroidBuild, lit: Int, art: PartArt? = null) {
+private fun DrawScope.dome(b: DroidBuild, art: PartArt? = null) {
     art?.forSlot(b, Slot.DOME)?.let { (key, piece) ->
         drawArt(piece, key.place, ArtPaint.css(b.dome.main, b.dome.trim))
-        domeLeds(b, art).forEach { (z, c) -> lamp(c, lit and (z.ledMask ?: 0) != 0, DomeLamp) }
         return
     }
     val trim = color(b.dome.trim)
@@ -615,7 +577,10 @@ private fun DrawScope.dome(b: DroidBuild, lit: Int, art: PartArt? = null) {
         DomeStyle.ALT -> eye(Offset(53.5f, 26f), 3f)
         else -> Unit
     }
-    ledPos(s).forEach { (z, c) -> lamp(c, lit and (z.ledMask ?: 0) != 0, DomeLamp) }
+    sockets(s).forEach { c ->
+        drawCircle(Outline, 2.6f, c)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF3A3632), Color(0xFF14110E)), c - Offset(0.8f, 0.8f), 3f), 2f, c)
+    }
 }
 
 /** Chopper-style arms out of the top of the dome. */
@@ -695,7 +660,7 @@ private fun DrawScope.drums() {
 
 // ---------------------------------------------------------------- BB
 
-private fun DrawScope.bbUnit(b: DroidBuild, lit: Int) {
+private fun DrawScope.bbUnit(b: DroidBuild) {
     val bodyC = Offset(50f, 72f)
     val bodyR = 30f
     val body = Path().apply { addOval(Rect(bodyC, bodyR)) }
@@ -748,5 +713,6 @@ private fun DrawScope.bbUnit(b: DroidBuild, lit: Int) {
     drawPath(head, Outline.copy(alpha = 0.85f), style = Stroke(1.1f))
     part(rrect(35f, 41.5f, 65f, 44.5f, 1f), "silver", 41.5f, 44.5f)
     eye(Offset(50f, 35.5f), 3.6f)
-    lamp(BB_LAMP, lit and RUnitLed.HEAD_MIDDLE != 0, DomeLamp, 1.9f)
+    drawCircle(Outline, 2.2f, Offset(59.5f, 37f))
+    drawCircle(Color(0xFF2A2724), 1.6f, Offset(59.5f, 37f))
 }
