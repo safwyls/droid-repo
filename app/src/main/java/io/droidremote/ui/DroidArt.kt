@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -25,7 +27,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import io.droidremote.protocol.RUnitLed
 import io.droidremote.roster.Accessory
+import io.droidremote.roster.BodyStyle
 import io.droidremote.roster.CenterStyle
+import io.droidremote.roster.Slot
 import io.droidremote.roster.DomeStyle
 import io.droidremote.roster.DroidBuild
 import io.droidremote.roster.LegStyle
@@ -69,7 +73,6 @@ private fun color(id: String) = Color(sw(id).argb.toInt())
 private fun darker(c: Color, t: Float) = lerpColor(c, Color.Black, t)
 private fun lighter(c: Color, t: Float) = lerpColor(c, Color.White, t)
 
-private val LED_POS = mapOf(DroidZone.LED_LEFT to Offset(39f, 34.5f), DroidZone.LED_MID to Offset(50f, 34.5f), DroidZone.LED_RIGHT to Offset(61f, 34.5f))
 private val BB_LAMP = Offset(59.5f, 37f)
 
 private fun accRect(b: DroidBuild, left: Boolean): Rect? {
@@ -85,12 +88,12 @@ private fun accRect(b: DroidBuild, left: Boolean): Rect? {
 /** Which zone a point on the 100 x 110 grid lands in, given what's fitted. */
 fun hitZone(b: DroidBuild, p: Offset): DroidZone? {
     if (b.line.astromech) {
-        LED_POS.forEach { (z, c) -> if ((p - c).getDistance() < 5.5f) return z }
+        ledPos(b.domeStyle).forEach { (z, c) -> if ((p - c).getDistance() < 5f) return z }
         if (Accessory.BLASTERS in b.accessories || Accessory.JETS in b.accessories) {
             if (accRect(b, true)!!.inflate(2f).contains(p)) return DroidZone.ACC_LEFT
             if (accRect(b, false)!!.inflate(2f).contains(p)) return DroidZone.ACC_RIGHT
         }
-        if (p.y in 17f..40f && p.x in 28f..72f) return if (p.x < 50f) DroidZone.DOME_LEFT else DroidZone.DOME_RIGHT
+        if (p.y in 11f..40f && p.x in 28f..72f) return if (p.x < 50f) DroidZone.DOME_LEFT else DroidZone.DOME_RIGHT
         if (p.y in 40f..93f && p.x in 28f..72f) return DroidZone.BODY
     } else {
         if ((p - BB_LAMP).getDistance() < 5.5f) return DroidZone.LED_MID
@@ -148,6 +151,31 @@ fun DroidFigure(
     }
 }
 
+/** One slot of [build] on its own, framed tight, for the part picker. */
+@Composable
+fun PartThumb(build: DroidBuild, slot: Slot, modifier: Modifier = Modifier) {
+    val region = when (slot) {
+        Slot.DOME -> Rect(25f, 9f, 75f, 42f)
+        Slot.BODY -> Rect(26f, 37f, 74f, 95f)
+        Slot.LEGS -> Rect(11f, 42f, 63f, 103f)
+    }
+    Canvas(modifier) {
+        val s = minOf(size.width / region.width, size.height / region.height)
+        withTransform({
+            translate((size.width - region.width * s) / 2f - region.left * s, (size.height - region.height * s) / 2f - region.top * s)
+            scale(s, s, Offset.Zero)
+        }) {
+            clipRect(region.left, region.top, region.right, region.bottom) {
+                when (slot) {
+                    Slot.DOME -> dome(build, 0)
+                    Slot.BODY -> { skirt(build); body(build) }
+                    Slot.LEGS -> { center(build); legs(build, leftOnly = true) }
+                }
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- helpers
 
 private fun poly(vararg pts: Float): Path = Path().apply {
@@ -168,7 +196,7 @@ private fun Path.mirrored(): Path {
 private fun DrawScope.part(path: Path, id: String, top: Float, bottom: Float, outline: Boolean = true) {
     val w = sw(id)
     val base = Color(w.argb.toInt())
-    val a = if (w.clear) 0.5f else 1f
+    val a = if (w.clear) 0.26f else 1f
     val brush = if (w.metallic) {
         Brush.verticalGradient(
             0f to lighter(base, 0.45f).copy(alpha = a), 0.35f to base.copy(alpha = a),
@@ -212,39 +240,103 @@ private fun DrawScope.eye(c: Offset, r: Float) {
 // ---------------------------------------------------------------- astromech (R, C, A-LT)
 
 private fun DrawScope.astromech(b: DroidBuild, lit: Int) {
-    val trimBody = color(b.body.trim)
-
     if (Accessory.DRUMS in b.accessories) drums()
     if (Accessory.TOW_CABLE in b.accessories) towCable()
-
-    // skirt below the body, then the body itself
-    part(poly(32f, 85f, 68f, 85f, 64f, 92f, 36f, 92f), b.body.main, 85f, 92f)
-    drawLine(darker(trimBody, 0.2f), Offset(38f, 88.5f), Offset(62f, 88.5f), 1.6f)
+    skirt(b)
     center(b)
-    val body = rrect(29f, 39f, 71f, 87f, 3f)
-    part(body, b.body.main, 39f, 87f)
-    clipPath(body) {
-        drawRect(trimBody, Offset(29f, 41.5f), Size(42f, 4f))
-        flat(rrect(34f, 50f, 46f, 66f, 1.2f), trimBody)
-        flat(rrect(36f, 53f, 44f, 56f, 0.6f), darker(trimBody, 0.35f), outline = false)
-        flat(rrect(36f, 59f, 44f, 62f, 0.6f), darker(trimBody, 0.35f), outline = false)
-        flat(rrect(54f, 50f, 66f, 60f, 1.2f), trimBody)
-        for (i in 0 until 5) drawLine(darker(trimBody, 0.3f), Offset(48.2f + i * 0.9f, 52f), Offset(48.2f + i * 0.9f, 78f), 0.5f)
-        flat(rrect(55f, 64f, 65f, 78f, 1.2f), darker(color(b.body.main), 0.12f))
-        drawLine(trimBody, Offset(57f, 67f), Offset(63f, 67f), 1.2f)
-        drawLine(trimBody, Offset(57f, 70.5f), Offset(63f, 70.5f), 1.2f)
-        // chip slot on the front of the canister
-        flat(rrect(35f, 71f, 45f, 75f, 0.8f), Color(0xFF1C1915))
+    body(b)
+    legs(b)
+    dome(b, lit)
+    if (Accessory.ARMS in b.accessories) arms(b)
+    accessories(b, lit)
+}
+
+private fun DrawScope.skirt(b: DroidBuild) {
+    if (Accessory.EXTENDER in b.accessories) {
+        part(poly(31f, 85f, 69f, 85f, 66.5f, 94f, 33.5f, 94f), "gray", 85f, 94f)
+        for (i in 0 until 4) drawLine(darker(color("gray"), 0.35f), Offset(33f + i * 0.6f, 87f + i * 2f), Offset(67f - i * 0.6f, 87f + i * 2f), 0.6f)
+    } else {
+        part(poly(32f, 85f, 68f, 85f, 64f, 92f, 36f, 92f), b.body.main, 85f, 92f)
+        drawLine(darker(color(b.body.trim), 0.2f), Offset(38f, 88.5f), Offset(62f, 88.5f), 1.6f)
+    }
+}
+
+/** Panel detail that reads on both light and dark plastic. */
+private fun panelTone(main: Color) = if (main.luminance() > 0.45f) darker(main, 0.13f) else lighter(main, 0.22f)
+
+private fun DrawScope.body(b: DroidBuild) {
+    val trim = color(b.body.trim)
+    val main = color(b.body.main)
+    when (b.bodyStyle) {
+        BodyStyle.R -> {
+            val body = rrect(29f, 39f, 71f, 87f, 3f)
+            part(body, b.body.main, 39f, 87f)
+            clipPath(body) {
+                // the two power-coupling pills across the top; the detail pieces recolour them
+                val pill = if (Accessory.DETAIL in b.accessories) b.accent(Accessory.DETAIL) else "silver"
+                pill(37f, 41.2f, 63f, 44.6f, pill)
+                pill(39.5f, 46f, 60.5f, 49.2f, pill)
+                flat(rrect(34f, 52f, 46f, 66f, 1.2f), trim)
+                flat(rrect(36f, 54.5f, 44f, 57f, 0.6f), darker(trim, 0.35f), outline = false)
+                flat(rrect(36f, 60f, 44f, 62.5f, 0.6f), darker(trim, 0.35f), outline = false)
+                flat(rrect(54f, 52f, 66f, 61f, 1.2f), trim)
+                for (i in 0 until 5) drawLine(darker(trim, 0.3f), Offset(48.2f + i * 0.9f, 53f), Offset(48.2f + i * 0.9f, 78f), 0.5f)
+                flat(rrect(55f, 64f, 65f, 78f, 1.2f), panelTone(main))
+                drawLine(trim, Offset(57f, 67f), Offset(63f, 67f), 1.2f)
+                drawLine(trim, Offset(57f, 70.5f), Offset(63f, 70.5f), 1.2f)
+                flat(rrect(35f, 70f, 45f, 74f, 0.8f), Color(0xFF1C1915)) // chip slot
+            }
+        }
+        BodyStyle.C -> {
+            val body = rrect(30f, 39f, 70f, 87f, 2.5f)
+            part(body, b.body.main, 39f, 87f)
+            clipPath(body) {
+                flat(rrect(33f, 43f, 67f, 58f, 1f), trim)
+                for (i in 0 until 3) drawLine(darker(trim, 0.3f), Offset(35f, 46.5f + i * 3.5f), Offset(60f, 46.5f + i * 3.5f), 0.7f)
+                drawCircle(Outline, 2.4f, Offset(63.5f, 50.5f)); drawCircle(Color(0xFF3B4A57), 1.7f, Offset(63.5f, 50.5f))
+                flat(rrect(34f, 61f, 46f, 69f, 0.8f), panelTone(main))
+                flat(rrect(55f, 61f, 66f, 82f, 0.8f), trim)
+                for (i in 0 until 4) drawLine(darker(trim, 0.35f), Offset(57f, 65f + i * 4f), Offset(64f, 65f + i * 4f), 0.8f)
+                drawRect(color("yellow"), Offset(35f, 76.5f), Size(4f, 4f))
+                flat(rrect(35f, 71f, 45f, 75f, 0.8f), Color(0xFF1C1915))
+            }
+        }
+        BodyStyle.ALT -> {
+            val body = rrect(29f, 39f, 71f, 87f, 2f)
+            part(body, b.body.main, 39f, 87f)
+            val panel = panelTone(main)
+            clipPath(body) {
+                flat(rrect(31.5f, 41f, 43f, 44.5f, 0.4f), trim, outline = false)
+                flat(rrect(57f, 41f, 68.5f, 44.5f, 0.4f), trim, outline = false)
+                flat(rrect(45.5f, 41.5f, 54.5f, 43.5f, 0.4f), trim, outline = false)
+                flat(rrect(33f, 49f, 53f, 56f, 0.6f), panel)
+                flat(rrect(33f, 59f, 53f, 65f, 0.6f), panel)
+                for (i in 0 until 4) drawLine(darker(panel, 0.25f), Offset(35f + i * 5f, 50.5f), Offset(35f + i * 5f, 54.5f), 0.5f)
+                flat(rrect(56f, 48f, 67f, 68f, 0.8f), darker(panel, 0.18f))
+                for (r in 0 until 3) for (c in 0 until 2) drawRect(lighter(panel, 0.3f), Offset(58f + c * 4.5f, 51f + r * 4.5f), Size(3f, 2.5f))
+                for (i in 0 until 12) drawLine(darker(main, 0.25f), Offset(31.5f + i * 3.3f, 76f), Offset(31.5f + i * 3.3f, 87f), 0.7f)
+                flat(rrect(35f, 69f, 45f, 73f, 0.8f), Color(0xFF1C1915))
+            }
+        }
+    }
+    if (Accessory.STRIPS in b.accessories) {
+        val c = b.accent(Accessory.STRIPS)
+        part(rrect(33f, 66.5f, 51f, 68.8f, 0.4f), c, 66.5f, 68.8f, outline = false)
+        part(rrect(46.5f, 70f, 53f, 72.3f, 0.4f), c, 70f, 72.3f, outline = false)
     }
     if (Accessory.PANELS in b.accessories) {
         listOf(Rect(33f, 79f, 38f, 84f), Rect(40f, 79f, 45f, 84f), Rect(55f, 80f, 60f, 84.5f), Rect(62f, 80f, 67f, 84.5f)).forEach { r ->
-            part(rrect(r.left, r.top, r.right, r.bottom, 0.6f), b.panelColor, r.top, r.bottom)
+            part(rrect(r.left, r.top, r.right, r.bottom, 0.6f), b.accent(Accessory.PANELS), r.top, r.bottom)
         }
     }
+}
 
-    legs(b)
-    dome(b, lit)
-    accessories(b, lit)
+private fun DrawScope.pill(l: Float, t: Float, r: Float, bm: Float, id: String) {
+    val h = bm - t
+    part(rrect(l, t, r, bm, h / 2f), id, t, bm)
+    drawLine(Outline.copy(alpha = 0.55f), Offset((l + r) / 2f, t + 0.5f), Offset((l + r) / 2f, bm - 0.5f), 0.6f)
+    drawLine(Outline.copy(alpha = 0.4f), Offset(l + h, t + 0.6f), Offset(l + h, bm - 0.6f), 0.5f)
+    drawLine(Outline.copy(alpha = 0.4f), Offset(r - h, t + 0.6f), Offset(r - h, bm - 0.6f), 0.5f)
 }
 
 private fun DrawScope.center(b: DroidBuild) {
@@ -259,13 +351,13 @@ private fun DrawScope.center(b: DroidBuild) {
             val c = Offset(50f, 97.5f)
             drawCircle(Outline, 5f, c)
             drawCircle(Color(0xFF2A2724), 4.3f, c)
-            drawCircle(color(b.center.trim), 1.8f, c)
+            drawCircle(color(b.center.trim).let { if (it.luminance() < 0.1f) Color(0xFF8C8D8A) else it }, 1.8f, c)
         }
         CenterStyle.NONE -> Unit
     }
 }
 
-private fun DrawScope.legs(b: DroidBuild) {
+private fun DrawScope.legs(b: DroidBuild, leftOnly: Boolean = false) {
     val main = b.legs.main
     val trim = color(b.legs.trim)
     fun side(mirror: Boolean) {
@@ -281,66 +373,190 @@ private fun DrawScope.legs(b: DroidBuild) {
             }
             LegStyle.C -> {
                 part(P(poly(19.5f, 49f, 31f, 49f, 31.5f, 82f, 19f, 82f)), main, 49f, 82f)
-                flat(P(rrect(22f, 58f, 28.5f, 75f, 1f)), trim)
+                flat(P(rrect(22.5f, 58f, 28f, 76f, 1f)), panelTone(color(main)))
                 part(P(rrect(15f, 81.5f, 35f, 97f, 2f)), main, 81.5f, 97f)
-                flat(P(rrect(17.5f, 86f, 32.5f, 89f, 0.6f)), trim)
+                flat(P(rrect(17.5f, 86f, 32.5f, 89f, 0.6f)), panelTone(color(main)))
                 listOf(19.5f, 30.5f).forEach { x ->
                     val c = Offset(X(x), 99f)
-                    drawCircle(Outline, 2.9f, c); drawCircle(Color(0xFF2A2724), 2.3f, c); drawCircle(trim, 0.9f, c)
+                    drawCircle(Outline, 2.9f, c); drawCircle(Color(0xFF2A2724), 2.3f, c); drawCircle(Color(0xFF8C8D8A), 0.9f, c)
                 }
             }
             LegStyle.ALT -> {
-                part(P(poly(18f, 53f, 25f, 47.5f, 32f, 53f, 32f, 71f, 25f, 76f, 18f, 71f)), main, 47.5f, 76f)
-                drawLine(darker(color(main), 0.3f), Offset(X(25f), 51f), Offset(X(25f), 72f), 0.7f)
-                part(P(rrect(21.5f, 74f, 28.5f, 94f, 1f)), b.legs.trim, 74f, 94f)
-                for (i in 0 until 4) drawLine(lighter(trim, 0.25f).copy(alpha = 0.6f), Offset(X(23f), 78f + i * 4f), Offset(X(27f), 79.5f + i * 4f), 0.5f)
-                part(P(poly(18f, 93.5f, 32f, 93.5f, 33.5f, 101.5f, 16.5f, 101.5f)), b.legs.trim, 93.5f, 101.5f)
+                part(P(rrect(19f, 47f, 31f, 74f, 1.5f)), main, 47f, 74f)
+                flat(P(rrect(23.5f, 52f, 26.5f, 71f, 0.6f)), trim, outline = false)
+                part(P(rrect(20.5f, 73f, 29.5f, 92.5f, 1f)), main, 73f, 92.5f)
+                for (i in 0 until 4) drawLine(panelTone(color(main)), Offset(X(22f), 77f + i * 4f), Offset(X(28f), 78.5f + i * 4f), 0.6f)
+                // tread block
+                val tread = P(rrect(15.5f, 91.5f, 34.5f, 101.5f, 2.5f))
+                drawPath(tread, Color(0xFF2B2926))
+                drawPath(tread, Outline, style = Stroke(1f))
+                for (i in 0 until 6) drawLine(Color(0xFF55514B), Offset(X(17.5f + i * 3f), 92.5f), Offset(X(17.5f + i * 3f), 100.5f), 0.9f)
             }
         }
-        // shoulder hub sits over the body edge
+        // shoulder hub sits over the body edge; C legs have it in their trim colour
         val hub = Offset(X(25f), 50f)
+        val hubCol = if (b.legStyle == LegStyle.C) trim else color(main)
         drawCircle(Outline, 6.6f, hub)
-        drawCircle(Brush.radialGradient(listOf(lighter(color(main), 0.2f), darker(color(main), 0.25f)), hub - Offset(2f, 2f), 7f), 6f, hub)
-        drawCircle(trim, 3.2f, hub)
+        drawCircle(Brush.radialGradient(listOf(lighter(hubCol, 0.2f), darker(hubCol, 0.25f)), hub - Offset(2f, 2f), 7f), 6f, hub)
+        drawCircle(if (b.legStyle == LegStyle.C) darker(trim, 0.25f) else trim, 3.2f, hub)
         drawCircle(Outline.copy(alpha = 0.6f), 1.1f, hub)
     }
-    side(false); side(true)
+    side(false)
+    if (!leftOnly) side(true)
+}
+
+private fun domeShape(s: DomeStyle): Path = when (s) {
+    DomeStyle.R2, DomeStyle.R3 -> Path().apply { moveTo(29f, 40f); arcTo(Rect(29f, 19f, 71f, 61f), 180f, 180f, false); close() }
+    DomeStyle.ALT -> Path().apply { moveTo(30f, 36f); arcTo(Rect(30f, 16f, 70f, 56f), 180f, 180f, false); close() }
+    DomeStyle.R4 -> Path().apply {
+        moveTo(30f, 40f); lineTo(36.5f, 16f); quadraticTo(37.3f, 13f, 40.5f, 13f)
+        lineTo(59.5f, 13f); quadraticTo(62.7f, 13f, 63.5f, 16f); lineTo(70f, 40f); close()
+    }
+    DomeStyle.R5 -> poly(30f, 40f, 34f, 20f, 66f, 20f, 70f, 40f)
+    DomeStyle.R6 -> poly(29f, 40f, 33.5f, 21f, 66.5f, 21f, 71f, 40f)
+    DomeStyle.R0 -> poly(29f, 40f, 32.5f, 25f, 67.5f, 25f, 71f, 40f)
+    DomeStyle.C_FLAT -> Path().apply {
+        moveTo(30f, 40f); lineTo(31.5f, 25f)
+        quadraticTo(32.5f, 20f, 37.5f, 20f); lineTo(62.5f, 20f)
+        quadraticTo(67.5f, 20f, 68.5f, 25f); lineTo(70f, 40f); close()
+    }
+    DomeStyle.C_ROUND -> Path().apply { moveTo(29f, 40f); cubicTo(29f, 24f, 36f, 21f, 50f, 21f); cubicTo(64f, 21f, 71f, 24f, 71f, 40f); close() }
+}
+
+private fun domeTop(s: DomeStyle) = when (s) {
+    DomeStyle.R4 -> 13f; DomeStyle.ALT -> 16f; DomeStyle.R2, DomeStyle.R3 -> 19f
+    DomeStyle.R5, DomeStyle.C_FLAT -> 20f; DomeStyle.R6, DomeStyle.C_ROUND -> 21f; DomeStyle.R0 -> 25f
+}
+
+/** Where each dome carries its three lights. */
+internal fun ledPos(s: DomeStyle): Map<DroidZone, Offset> {
+    fun row(y: Float, vararg x: Float) = mapOf(DroidZone.LED_LEFT to Offset(x[0], y), DroidZone.LED_MID to Offset(x[1], y), DroidZone.LED_RIGHT to Offset(x[2], y))
+    return when (s) {
+        DomeStyle.R5 -> row(27.5f, 41f, 50f, 59f)
+        DomeStyle.C_FLAT -> row(30f, 37f, 45f, 53f)
+        DomeStyle.C_ROUND -> row(31.5f, 36f, 44f, 52f)
+        DomeStyle.R0 -> row(36.5f, 39f, 50f, 61f)
+        DomeStyle.ALT -> row(33.2f, 38f, 46f, 62f)
+        else -> row(34.5f, 39f, 50f, 61f)
+    }
 }
 
 private fun DrawScope.dome(b: DroidBuild, lit: Int) {
     val trim = color(b.dome.trim)
-    val shape = when (b.domeStyle) {
-        DomeStyle.ROUND -> Path().apply {
-            moveTo(29f, 40f)
-            arcTo(Rect(29f, 19f, 71f, 61f), 180f, 180f, false)
-            close()
-        }
-        DomeStyle.FLAT -> Path().apply {
-            moveTo(30f, 40f); lineTo(31.5f, 25f)
-            quadraticTo(32.5f, 20f, 37.5f, 20f); lineTo(62.5f, 20f)
-            quadraticTo(67.5f, 20f, 68.5f, 25f); lineTo(70f, 40f); close()
+    val s = b.domeStyle
+    val shape = domeShape(s)
+    val top = domeTop(s)
+    val clear = sw(b.dome.main).clear
+
+    if (s == DomeStyle.ALT) part(rrect(29f, 35.5f, 71f, 40.5f, 0.8f), "silver", 35.5f, 40.5f)
+    if (s == DomeStyle.R4) part(Path().apply { addOval(Rect(Offset(41.5f, 13.5f), 2.4f)) }, b.dome.trim, 11f, 16f)
+    if (clear) {
+        // the works inside a clear dome
+        drawPath(shape, Color(0xFF24211E))
+        clipPath(shape) {
+            drawRect(Color(0xFF3A3632), Offset(37f, top + 6f), Size(26f, 40f - top))
+            drawRect(Color(0xFF4A453F), Offset(43f, top + 2f), Size(14f, 9f))
+            drawLine(Color(0xFF5A544C), Offset(33f, 33f), Offset(67f, 33f), 1f)
         }
     }
-    part(shape, b.dome.main, 19f, 40f)
+    part(shape, b.dome.main, top, 40f)
     clipPath(shape) {
-        drawRect(trim, Offset(28f, 37f), Size(44f, 3f))
-        when (b.domeStyle) {
-            DomeStyle.ROUND -> {
+        when (s) {
+            DomeStyle.R2 -> {
+                drawRect(trim, Offset(28f, 37f), Size(44f, 3f))
                 flat(rrect(31f, 27.5f, 37f, 31.5f, 0.6f), trim)
                 flat(rrect(63f, 27.5f, 69f, 31.5f, 0.6f), trim)
                 flat(rrect(46f, 19f, 54f, 21.5f, 0.6f), trim, outline = false)
             }
-            DomeStyle.FLAT -> {
-                drawRect(trim, Offset(28f, 28.5f), Size(44f, 2.2f))
-                flat(rrect(55f, 22.5f, 64f, 26f, 0.6f), trim)
+            DomeStyle.R3 -> {
+                part(Path().apply { addRect(Rect(28f, 30f, 72f, 40f)) }, b.dome.trim, 30f, 40f, outline = false)
+                drawLine(Outline.copy(alpha = 0.7f), Offset(28f, 30f), Offset(72f, 30f), 0.8f)
+                flat(rrect(32f, 31.8f, 37f, 35f, 0.5f), darker(trim, 0.3f), outline = false)
+                flat(rrect(63f, 31.8f, 68f, 35f, 0.5f), darker(trim, 0.3f), outline = false)
+            }
+            DomeStyle.R4 -> {
+                drawPath(poly(39f, 13f, 44.5f, 13f, 38f, 40f, 32.5f, 40f), trim)
+                drawPath(poly(55.5f, 13f, 61f, 13f, 67.5f, 40f, 62f, 40f), trim)
+                drawRect(trim, Offset(28f, 37.5f), Size(44f, 2.5f))
+                flat(rrect(45f, 22.5f, 55f, 31f, 0.8f), trim)
+            }
+            DomeStyle.R5 -> {
+                drawRect(trim, Offset(28f, 20f), Size(44f, 5f))
+                drawLine(Outline.copy(alpha = 0.6f), Offset(28f, 25f), Offset(72f, 25f), 0.7f)
+                drawRect(color("gray"), Offset(28f, 36f), Size(44f, 4f))
+                for (i in 0 until 7) drawRect(darker(color("gray"), 0.4f), Offset(32f + i * 5.4f, 36.8f), Size(3.2f, 2.4f))
+                drawCircle(Outline.copy(alpha = 0.7f), 0.7f, Offset(51.5f, 32f))
+                drawCircle(Outline.copy(alpha = 0.7f), 0.7f, Offset(51.5f, 34f))
+            }
+            DomeStyle.R6 -> {
+                drawPath(poly(35.5f, 21f, 40.5f, 21f, 36f, 40f, 30.5f, 40f), trim)
+                drawPath(poly(59.5f, 21f, 64.5f, 21f, 69.5f, 40f, 64f, 40f), trim)
+                drawPath(poly(43f, 21f, 45f, 21f, 43.5f, 40f, 41.5f, 40f), trim)
+                drawPath(poly(55f, 21f, 57f, 21f, 58.5f, 40f, 56.5f, 40f), trim)
+                drawRect(trim, Offset(28f, 38f), Size(44f, 2f))
+                flat(rrect(44.5f, 23.5f, 55.5f, 33f, 0.8f), trim)
+            }
+            DomeStyle.R0 -> {
+                flat(rrect(44f, 26f, 56f, 33.5f, 0.6f), trim)
+                flat(rrect(31f, 34.5f, 35.5f, 39f, 0.4f), trim, outline = false)
+                flat(rrect(64.5f, 34.5f, 69f, 39f, 0.4f), trim, outline = false)
+                flat(rrect(53f, 35f, 57.5f, 38f, 0.4f), trim, outline = false)
+            }
+            DomeStyle.C_FLAT -> {
+                drawRect(trim, Offset(28f, 37f), Size(44f, 3f))
+                drawRect(trim, Offset(28f, 23f), Size(44f, 1.6f))
+                flat(rrect(58.5f, 25.5f, 67.5f, 35f, 0.6f), trim)
+                drawCircle(Outline, 1.8f, Offset(63f, 30.2f)); drawCircle(Color(0xFF3B4A57), 1.2f, Offset(63f, 30.2f))
+            }
+            DomeStyle.C_ROUND -> {
+                drawRect(trim, Offset(59f, 20f), Size(13f, 20f))
+                drawLine(Outline.copy(alpha = 0.6f), Offset(59f, 20f), Offset(59f, 40f), 0.7f)
+                drawRect(trim, Offset(28f, 37.5f), Size(44f, 2.5f))
+                drawCircle(Outline, 2.6f, Offset(64.5f, 30.5f)); drawCircle(Color(0xFF3B4A57), 1.9f, Offset(64.5f, 30.5f))
+                drawRect(darker(trim, 0.4f), Offset(61f, 35f), Size(8f, 1.2f))
+            }
+            DomeStyle.ALT -> {
+                drawRect(trim, Offset(29f, 25f), Size(17f, 2.2f))
+                drawRect(trim, Offset(29f, 29f), Size(14f, 2f))
+                drawRect(trim, Offset(58f, 31f), Size(13f, 2f))
+                flat(rrect(46f, 21.5f, 60f, 30.5f, 1.2f), color("gray"))
             }
         }
-        // a highlight across the plastic
-        drawLine(Color.White.copy(alpha = 0.22f), Offset(35f, 30f), Offset(43f, 22.5f), 1.6f, cap = StrokeCap.Round)
+        if (!clear) drawLine(Color.White.copy(alpha = 0.22f), Offset(35f, top + 11f), Offset(42f, top + 4f), 1.6f, cap = StrokeCap.Round)
+        else {
+            drawLine(Color.White.copy(alpha = 0.7f), Offset(34f, top + 12f), Offset(41f, top + 4.5f), 1.5f, cap = StrokeCap.Round)
+            drawLine(Color.White.copy(alpha = 0.35f), Offset(60f, top + 4f), Offset(64f, top + 7.5f), 1.1f, cap = StrokeCap.Round)
+        }
     }
     drawPath(shape, Outline.copy(alpha = 0.85f), style = Stroke(1.1f))
-    eye(if (b.domeStyle == DomeStyle.ROUND) Offset(50f, 26.5f) else Offset(43f, 25f), 3.4f)
-    LED_POS.forEach { (z, c) -> lamp(c, lit and (z.ledMask ?: 0) != 0, DomeLamp) }
+    when (s) {
+        DomeStyle.R2 -> eye(Offset(50f, 26.5f), 3.4f)
+        DomeStyle.R3 -> eye(Offset(50f, 25.5f), 3.2f)
+        DomeStyle.R4 -> eye(Offset(50f, 26.8f), 3.1f)
+        DomeStyle.R6 -> eye(Offset(50f, 28.3f), 3.3f)
+        DomeStyle.R0 -> eye(Offset(50f, 29.8f), 2.9f)
+        DomeStyle.ALT -> eye(Offset(53.5f, 26f), 3f)
+        else -> Unit
+    }
+    ledPos(s).forEach { (z, c) -> lamp(c, lit and (z.ledMask ?: 0) != 0, DomeLamp) }
+}
+
+/** Chopper-style arms out of the top of the dome. */
+private fun DrawScope.arms(b: DroidBuild) {
+    val c = color(b.accent(Accessory.ARMS))
+    val top = domeTop(b.domeStyle)
+    fun side(mirror: Boolean) {
+        fun X(x: Float) = if (mirror) GW - x else x
+        val a = Offset(X(37f), top + 3f); val j = Offset(X(32f), top - 5f); val h = Offset(X(35f), top - 11f)
+        listOf(a to j, j to h).forEach { (p, q) ->
+            drawLine(Outline, p, q, 2.8f, cap = StrokeCap.Round)
+            drawLine(c, p, q, 1.8f, cap = StrokeCap.Round)
+        }
+        drawCircle(Outline, 1.6f, j); drawCircle(lighter(c, 0.2f), 1.1f, j)
+        drawLine(Outline, h, h + Offset(if (mirror) 2.2f else -2.2f, -2.5f), 1.3f, cap = StrokeCap.Round)
+        drawLine(Outline, h, h + Offset(if (mirror) -1f else 1f, -3f), 1.3f, cap = StrokeCap.Round)
+    }
+    side(false); side(true)
 }
 
 private fun DrawScope.accessories(b: DroidBuild, lit: Int) {
@@ -365,7 +581,7 @@ private fun DrawScope.accessories(b: DroidBuild, lit: Int) {
             drawPath(flame, (if (on) Flame else darker(Flame, 0.45f)).copy(alpha = 0.8f))
             drawPath(flame, Outline.copy(alpha = 0.5f), style = Stroke(0.6f))
             val can = P(rrect(8f, 62f, 17f, 79f, 2f))
-            drawPath(can, Brush.horizontalGradient(listOf(lighter(JetMetal, 0.3f), JetMetal, darker(JetMetal, 0.35f)), X(8f).coerceAtMost(X(17f)), X(17f).coerceAtLeast(X(8f))))
+            drawPath(can, Brush.horizontalGradient(listOf(lighter(JetMetal, 0.3f), JetMetal, darker(JetMetal, 0.35f)), minOf(X(8f), X(17f)), maxOf(X(8f), X(17f))))
             drawPath(can, Outline.copy(alpha = 0.8f), style = Stroke(0.9f))
             flat(P(rrect(8f, 66f, 17f, 70f, 0.4f)), JetBlue, outline = false)
             flat(P(poly(9f, 79f, 16f, 79f, 15f, 82f, 10f, 82f)), Color(0xFF2D2B29))

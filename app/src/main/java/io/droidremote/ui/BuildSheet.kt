@@ -32,6 +32,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
+import io.droidremote.roster.BodyStyle
+import io.droidremote.roster.PartsCatalog
+import io.droidremote.roster.Slot
 import io.droidremote.roster.Accessory
 import io.droidremote.roster.CenterStyle
 import io.droidremote.roster.DomeStyle
@@ -47,6 +57,10 @@ private val ACCESSORY_HINT = mapOf(
     Accessory.BLASTERS to "Light up from the accessory port",
     Accessory.PANELS to "Stick-on panels on the body",
     Accessory.TOW_CABLE to "Hooks on the back, with a crate",
+    Accessory.DETAIL to "The two pills across the top of an R body",
+    Accessory.STRIPS to "Stripes along the body",
+    Accessory.ARMS to "Jointed arms out of the dome",
+    Accessory.EXTENDER to "Makes the body taller. Pair it with R side legs.",
     Accessory.DRUMS to null,
 )
 
@@ -82,6 +96,7 @@ fun BuildStage(build: DroidBuild, onChange: (DroidBuild) -> Unit, name: String, 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BuildSheet(build: DroidBuild, onChange: (DroidBuild) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -89,31 +104,46 @@ fun BuildSheet(build: DroidBuild, onChange: (DroidBuild) -> Unit, modifier: Modi
         Spacer(Modifier.height(6.dp))
         Selector(DroidLine.entries.map { it to it.short }, build.line, { onChange(build.withLine(it)) })
         Hint(
-            if (build.line.astromech) "R, C and A-LT parts fit each other, so mix shapes below. Droid Depot changes its colors often: pick the closest."
+            if (build.line.astromech) "Pick the parts you built it from. R, C and A-LT parts fit each other. If yours isn't here, paint your own."
             else "Droid Depot changes its colors often: pick the closest.",
             Modifier.padding(top = 6.dp),
         )
 
         if (build.line.astromech) {
-            PartBlock("Dome", build.dome, { onChange(build.copy(dome = it)) }) {
-                Selector(DomeStyle.entries.map { it to it.label }, build.domeStyle, { onChange(build.copy(domeStyle = it)) })
+            SlotBlock(Slot.DOME, build, onChange) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DomeStyle.entries.forEach { d -> Tag(d.label, build.domeStyle == d, { onChange(build.copy(domeStyle = d)) }) }
+                }
+                PaintRow("Color", build.dome.main) { onChange(build.copy(dome = build.dome.copy(main = it))) }
+                PaintRow(if (PartColors[build.dome.main].clear) "Base" else "Trim", build.dome.trim) { onChange(build.copy(dome = build.dome.copy(trim = it))) }
             }
-            PartBlock("Body", build.body, { onChange(build.copy(body = it)) })
-            PartBlock("Side legs", build.legs, { onChange(build.copy(legs = it)) }, trimLabel = if (build.legStyle == LegStyle.ALT) "Extender" else "Trim") {
+            SlotBlock(Slot.BODY, build, onChange) {
+                Selector(BodyStyle.entries.map { it to it.label }, build.bodyStyle, { onChange(build.copy(bodyStyle = it)) })
+                PaintRow("Color", build.body.main) { onChange(build.copy(body = build.body.copy(main = it))) }
+                PaintRow("Trim", build.body.trim) { onChange(build.copy(body = build.body.copy(trim = it))) }
+            }
+            SlotBlock(Slot.LEGS, build, onChange) {
                 Selector(LegStyle.entries.map { it to it.label.removeSuffix(" legs") }, build.legStyle, { onChange(build.copy(legStyle = it)) })
+                PaintRow("Color", build.legs.main) { onChange(build.copy(legs = build.legs.copy(main = it))) }
+                PaintRow(if (build.legStyle == LegStyle.C) "Shoulder" else "Trim", build.legs.trim) { onChange(build.copy(legs = build.legs.copy(trim = it))) }
             }
-            PartBlock(
-                "Center", build.center, { onChange(build.copy(center = it)) },
-                showPaint = build.centerStyle != CenterStyle.NONE, trimLabel = if (build.centerStyle == CenterStyle.WHEEL) "Hub" else "Trim",
-            ) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
+                Text("Center", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
+                Hint("A leg set brings its own. Change it here if you swapped it.")
+                Spacer(Modifier.height(6.dp))
                 Selector(CenterStyle.entries.map { it to it.label }, build.centerStyle, { onChange(build.copy(centerStyle = it)) })
+                if (build.centerStyle != CenterStyle.NONE) {
+                    PaintRow("Color", build.center.main) { onChange(build.copy(center = build.center.copy(main = it))) }
+                    PaintRow(if (build.centerStyle == CenterStyle.WHEEL) "Hub" else "Trim", build.center.trim) { onChange(build.copy(center = build.center.copy(trim = it))) }
+                }
             }
             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
                 Text("Accessories", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
                 Accessory.entries.forEach { a ->
                     SwitchRow(a.label, a in build.accessories, ACCESSORY_HINT[a]) { onChange(build.toggle(a)) }
-                    if (a == Accessory.PANELS && a in build.accessories) {
-                        PaintRow("Panel color", build.panelColor) { onChange(build.copy(panelColor = it)) }
+                    if (a in build.accessories && a.colors.size > 1) {
+                        PaintRow("Color", build.accent(a), a.colors) { onChange(build.withAccent(a, it)) }
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }
@@ -124,30 +154,74 @@ fun BuildSheet(build: DroidBuild, onChange: (DroidBuild) -> Unit, modifier: Modi
     }
 }
 
+/**
+ * One slot of the droid: the catalog parts as drawn tiles, then "Paint your own". The custom controls
+ * open when that tile is picked, or when the droid's part isn't one from the catalog.
+ */
 @Composable
-private fun PartBlock(
-    title: String,
-    paint: Paint,
-    onPaint: (Paint) -> Unit,
-    showPaint: Boolean = true,
-    trimLabel: String = "Trim",
-    shape: (@Composable () -> Unit)? = null,
-) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
-        if (shape != null) {
-            Spacer(Modifier.height(6.dp))
-            shape()
+private fun SlotBlock(slot: Slot, build: DroidBuild, onChange: (DroidBuild) -> Unit, custom: @Composable () -> Unit) {
+    val fitted = PartsCatalog.fitted(build, slot)
+    var painting by remember(slot) { mutableStateOf(false) }
+    val showCustom = painting || fitted == null
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).plate(Batuu.Panel, 10.dp).padding(vertical = 12.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(slot.label, style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                fitted?.takeUnless { painting }?.name?.substringAfter(", ")?.replaceFirstChar { it.uppercase() }?.let { "${fitted.series}, $it" } ?: "Painted by hand",
+                style = MaterialTheme.typography.labelMedium, color = Batuu.Dust, maxLines = 1,
+            )
         }
-        if (showPaint) {
-            PaintRow("Color", paint.main) { onPaint(paint.copy(main = it)) }
-            PaintRow(trimLabel, paint.trim) { onPaint(paint.copy(trim = it)) }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PartsCatalog.of(slot).forEach { p ->
+                PartTile(p.series, p.name, selected = !painting && p == fitted, onClick = { painting = false; onChange(p.applyTo(build)) }) {
+                    PartThumb(p.applyTo(build), slot, Modifier.fillMaxSize())
+                }
+            }
+            PartTile("Custom", "Paint your own ${slot.label.lowercase()}", selected = showCustom, onClick = { painting = true }) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Paint\nyour own", style = MaterialTheme.typography.labelMedium, color = Batuu.Canvas, textAlign = TextAlign.Center)
+                }
+            }
         }
+        if (showCustom) Column(Modifier.padding(horizontal = 12.dp).padding(top = 10.dp)) { custom() }
+    }
+}
+
+/** A part laid out on the bench: drawing on a dark tray, its series stamped underneath. */
+@Composable
+private fun PartTile(stamp: String, name: String, selected: Boolean, onClick: () -> Unit, art: @Composable () -> Unit) {
+    Column(
+        Modifier.width(76.dp)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = name },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(64.dp)
+                .plate(if (selected) Batuu.PanelHi else Batuu.StoneDeep, 8.dp, outline = if (selected) Batuu.Verdigris else null)
+                .padding(5.dp),
+        ) { art() }
+        Spacer(Modifier.height(3.dp))
+        Text(stamp, style = MaterialTheme.typography.labelMedium, color = if (selected) Batuu.Verdigris else Batuu.Dust)
     }
 }
 
 @Composable
-private fun PaintRow(label: String, selected: String, onPick: (String) -> Unit) {
+private fun PartBlock(title: String, paint: Paint, onPaint: (Paint) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
+        PaintRow("Color", paint.main) { onPaint(paint.copy(main = it)) }
+        PaintRow("Trim", paint.trim) { onPaint(paint.copy(trim = it)) }
+    }
+}
+
+@Composable
+private fun PaintRow(label: String, selected: String, choices: List<String> = PartColors.ALL.map { it.id }, onPick: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
@@ -156,7 +230,7 @@ private fun PaintRow(label: String, selected: String, onPick: (String) -> Unit) 
         }
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            PartColors.ALL.forEach { s -> PaintChip(s, s.id == selected) { onPick(s.id) } }
+            choices.map { PartColors[it] }.forEach { s -> PaintChip(s, s.id == selected) { onPick(s.id) } }
         }
     }
 }

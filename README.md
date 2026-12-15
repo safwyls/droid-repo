@@ -58,7 +58,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## How sure each part is
 
-Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (53 tests). Nothing has been run against a droid yet. These parts are the least certain:
+Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (58 tests). Nothing has been run against a droid yet. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
 - **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
@@ -94,7 +94,16 @@ The parts library follows Disney's Droid Depot page:
 | A-LT series | dome, body, extendable A-LT side legs, no center leg |
 | BB-series | head and body sphere (the connection plate and motivator sit inside) |
 
-R, C and A-LT parts fit each other, so the dome, leg and center shapes can be mixed on any of those lines. Each part gets a main color and a trim color. The swatches (white, gray, silver, black, blue, light blue, teal, purple, red, orange, yellow, gold, rose gold, clear) are colors seen on the conveyor in press coverage. The range changes, so pick the closest. Accessories: jet and blaster attachments (they light up from the accessory port, mask 8/16), accessory panels in any swatch, the tow cable with its crate, and the drum kit.
+R, C and A-LT parts fit each other, so any dome, body and leg set can go on any of those lines. The build sheet shows the catalog as drawn parts to tap:
+
+| Slot | Parts |
+|---|---|
+| Domes | R2 (4), R3 clear-top (3), R4 (2), R5 (3), R0 (2), R6 (3), C (4), A-LT (2) |
+| Bodies | R (3), C (2), A-LT (2) |
+| Leg sets | R (3, with center leg), C (2, with center wheel), A-LT (2, treads, no center) |
+| Extras | jet and blaster attachments (light up from the accessory port, mask 8/16), body detail pieces, accessory panels, A-LT accent strips, C dome arms, body extender, tow cable and crate, drum kit |
+
+The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-LT* chart (v1.0, [Galaxy's Edge Explorers](https://galaxysedgeexplorers.com)). The drawings are the app's own, not traces of the chart. Droid Depot keeps changing its range, so every slot also has **Paint your own**: pick the shape, then main and trim colors from 14 swatches.
 
 ![Drawn droids, the build step and the Lights tab](docs/build.png)
 
@@ -136,4 +145,4 @@ Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor
 
 ## Credits
 
-Protocol knowledge comes from [pyDroidDepot](https://github.com/Graimalkin/pyDroidDepot) (MIT), [Droid-Toolbox](https://github.com/ruthsarian/Droid-Toolbox) (MIT) and [baptistelaget's WebBluetooth write-up](https://medium.com/@baptistelaget/controlling-disneys-droids-from-droid-depots-with-webbluetooth-febbabe50587). Not affiliated with Disney or Lucasfilm.
+The parts catalog follows Bobby Sussman's Droid Parts chart (Galaxy's Edge Explorers). Protocol knowledge comes from [pyDroidDepot](https://github.com/Graimalkin/pyDroidDepot) (MIT), [Droid-Toolbox](https://github.com/ruthsarian/Droid-Toolbox) (MIT) and [baptistelaget's WebBluetooth write-up](https://medium.com/@baptistelaget/controlling-disneys-droids-from-droid-depots-with-webbluetooth-febbabe50587). Not affiliated with Disney or Lucasfilm.

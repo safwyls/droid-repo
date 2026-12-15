@@ -18,32 +18,83 @@ class BuildTest {
         assertEquals(DroidLine.R, DroidBuild.forPersonality(0x05).line)
     }
 
-    @Test fun changingLineSwapsShapesKeepsPaint() {
-        val b = DroidBuild(dome = Paint("purple", "gold")).toggle(Accessory.JETS)
-        val c = b.withLine(DroidLine.C)
-        assertEquals(DomeStyle.FLAT, c.domeStyle)
+    @Test fun eachLineStartsFromStockParts() {
+        val c = DroidBuild.defaultFor(DroidLine.C)
+        assertEquals("dome-c-orange", PartsCatalog.fitted(c, Slot.DOME)?.id)
+        assertEquals("body-c-white", PartsCatalog.fitted(c, Slot.BODY)?.id)
+        assertEquals("legs-c-white", PartsCatalog.fitted(c, Slot.LEGS)?.id)
         assertEquals(CenterStyle.WHEEL, c.centerStyle)
-        assertEquals(Paint("purple", "gold"), c.dome)
+        assertEquals(CenterStyle.NONE, DroidBuild.defaultFor(DroidLine.ALT).centerStyle)
+        assertEquals("dome-r2-blue", PartsCatalog.fitted(DroidBuild.defaultFor(DroidLine.R), Slot.DOME)?.id)
+    }
+
+    @Test fun changingLineKeepsAccessoriesThatFit() {
+        val b = DroidBuild().toggle(Accessory.JETS).withAccent(Accessory.PANELS, "gold")
+        val c = b.withLine(DroidLine.C)
+        assertEquals(DomeStyle.C_FLAT, c.domeStyle)
         assertTrue(Accessory.JETS in c.accessories)
+        assertEquals("gold", c.accent(Accessory.PANELS))
         // BB has no legs to bolt jets to
         assertFalse(Accessory.JETS in b.withLine(DroidLine.BB).accessories)
     }
 
+    @Test fun catalogPartsAreUniqueAndUseKnownColours() {
+        assertEquals(PartsCatalog.ALL.size, PartsCatalog.ALL.map { it.id }.toSet().size)
+        assertEquals(PartsCatalog.ALL.size, PartsCatalog.ALL.map { it.slot to it.paint to it.dome to it.body to it.legs }.toSet().size)
+        PartsCatalog.ALL.forEach { p ->
+            listOf(p.paint.main, p.paint.trim, p.centerPaint.main, p.centerPaint.trim).forEach { assertTrue("${p.id} $it", PartColors.known(it)) }
+        }
+        Accessory.entries.forEach { a -> a.colors.forEach { assertTrue("$a $it", PartColors.known(it)) } }
+        assertEquals(23, PartsCatalog.of(Slot.DOME).size)
+        assertEquals(7, PartsCatalog.of(Slot.BODY).size)
+        assertEquals(7, PartsCatalog.of(Slot.LEGS).size)
+    }
+
+    @Test fun fittingAPartReplacesOnlyItsSlot() {
+        val b = DroidBuild()
+        val r = PartsCatalog.apply(b, "dome-r6-red")
+        assertEquals(DomeStyle.R6, r.domeStyle)
+        assertEquals(b.body, r.body)
+        assertEquals("dome-r6-red", PartsCatalog.fitted(r, Slot.DOME)?.id)
+        // repainting by hand leaves the catalog
+        assertNull(PartsCatalog.fitted(r.copy(dome = Paint("red", "gold")), Slot.DOME))
+        assertEquals("R6 dome, red and white", PartsCatalog["dome-r6-red"]!!.name)
+        assertEquals("R3 dome, clear over orange", PartsCatalog["dome-r3-orange"]!!.name)
+    }
+
+    @Test fun legSetsBringTheirCenterPiece() {
+        val b = PartsCatalog.apply(DroidBuild(), "legs-c-blue")
+        assertEquals(CenterStyle.WHEEL, b.centerStyle)
+        assertEquals(Paint("gray", "black"), b.center)
+        assertEquals(CenterStyle.LEG, PartsCatalog.apply(b, "legs-r-red").centerStyle)
+    }
+
+    @Test fun accentsOnlyTakeTheirOwnColours() {
+        val b = DroidBuild().withAccent(Accessory.ARMS, "purple")
+        assertEquals("gray", b.accent(Accessory.ARMS))
+        assertEquals("orange", b.withAccent(Accessory.ARMS, "orange").accent(Accessory.ARMS))
+    }
+
     @Test fun roundTrip() {
-        val b = DroidBuild.defaultFor(DroidLine.ALT).copy(dome = Paint("black", "red"), panelColor = "rosegold")
-            .toggle(Accessory.BLASTERS).toggle(Accessory.PANELS)
+        val b = PartsCatalog.apply(DroidBuild.defaultFor(DroidLine.ALT), "dome-r3-black", "body-r-red")
+            .toggle(Accessory.BLASTERS).toggle(Accessory.PANELS).toggle(Accessory.ARMS)
+            .withAccent(Accessory.PANELS, "rosegold").withAccent(Accessory.ARMS, "orange")
         assertEquals(b, BuildCodec.decode(BuildCodec.encode(b)))
     }
 
     @Test fun badFieldsFallBack() {
-        val o = JSONObject("""{"line":"C","dome":{"main":"plaid","trim":"red"},"legStyle":"TENTACLE","accessories":["JETS","HOVER"],"panelColor":"x"}""")
+        val o = JSONObject(
+            """{"line":"C","dome":{"main":"plaid","trim":"red"},"legStyle":"TENTACLE","bodyStyle":"BLOB",
+               "accessories":["JETS","HOVER"],"accents":{"ARMS":"plaid","HOVER":"red","DETAIL":"blue"}}""",
+        )
         val b = BuildCodec.decode(o)!!
         val d = DroidBuild.defaultFor(DroidLine.C)
         assertEquals(DroidLine.C, b.line)
         assertEquals(Paint(d.dome.main, "red"), b.dome)
         assertEquals(d.legStyle, b.legStyle)
+        assertEquals(d.bodyStyle, b.bodyStyle)
         assertEquals(setOf(Accessory.JETS), b.accessories)
-        assertEquals(d.panelColor, b.panelColor)
+        assertEquals(mapOf(Accessory.DETAIL to "blue"), b.accents)
         assertNull(BuildCodec.decode(null))
     }
 

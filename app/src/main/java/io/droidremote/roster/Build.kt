@@ -8,7 +8,8 @@ import org.json.JSONObject
  * over Bluetooth, so it's entered by hand when the droid is claimed and only drives the drawing.
  *
  * Part slots per line follow Disney's Droid Depot page: R, C and A-LT parts fit each other, BB is its own.
- * Colours are swatches seen on the conveyor in press coverage; the range rotates, so they're "closest match".
+ * The part catalog follows Bobby Sussman's "Droid Parts, series R, C & A-LT" chart (v1.0, Galaxy's Edge
+ * Explorers). The drawings are the app's own. Colours not in the catalog can still be set by hand.
  */
 
 enum class DroidLine(val label: String, val short: String) {
@@ -31,16 +32,30 @@ enum class DroidLine(val label: String, val short: String) {
     }
 }
 
-enum class DomeStyle(val label: String) { ROUND("Round"), FLAT("Flat top") }
+/** Dome shapes on the conveyor, named the way the chart and the cast members name them. */
+enum class DomeStyle(val label: String) {
+    R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R0("R0"),
+    C_FLAT("C, flat"), C_ROUND("C, round"), ALT("A-LT"),
+}
+
+enum class BodyStyle(val label: String) { R("R"), C("C"), ALT("A-LT") }
 enum class LegStyle(val label: String) { R("R legs"), C("C legs"), ALT("A-LT legs") }
 enum class CenterStyle(val label: String) { LEG("Leg"), WHEEL("Wheel"), NONE("None") }
 
-enum class Accessory(val label: String, val lights: Boolean, val astromechOnly: Boolean = true) {
+/**
+ * [colors] lists the colours the part comes in, first is the default; empty means it has one look.
+ * [lights] marks attachments wired to the accessory port.
+ */
+enum class Accessory(val label: String, val lights: Boolean = false, val astromechOnly: Boolean = true, val colors: List<String> = emptyList()) {
     JETS("Jet attachments", lights = true),
     BLASTERS("Blaster attachments", lights = true),
-    PANELS("Accessory panels", lights = false),
-    TOW_CABLE("Tow cable and crate", lights = false),
-    DRUMS("Drum kit", lights = false),
+    DETAIL("Body detail pieces", colors = listOf("red", "blue", "black")),
+    PANELS("Accessory panels", colors = listOf("silver", "gold", "rosegold", "teal", "blue", "yellow", "purple")),
+    STRIPS("A-LT accent strips", colors = listOf("red", "gray")),
+    ARMS("C dome arms", colors = listOf("gray", "orange")),
+    EXTENDER("Body extender"),
+    TOW_CABLE("Tow cable and crate"),
+    DRUMS("Drum kit"),
 }
 
 data class Swatch(val id: String, val label: String, val argb: Long, val clear: Boolean = false, val metallic: Boolean = false)
@@ -54,10 +69,10 @@ object PartColors {
         Swatch("blue", "Blue", 0xFF2F5EA6),
         Swatch("lightblue", "Light blue", 0xFF82B5D8),
         Swatch("teal", "Teal", 0xFF2C8A86, metallic = true),
-        Swatch("purple", "Purple", 0xFF6B4A97),
-        Swatch("red", "Red", 0xFFB4332D),
-        Swatch("orange", "Orange", 0xFFD7732C),
-        Swatch("yellow", "Yellow", 0xFFE2B33A),
+        Swatch("purple", "Purple", 0xFF7A4CB0),
+        Swatch("red", "Red", 0xFFC8342A),
+        Swatch("orange", "Orange", 0xFFE08A26),
+        Swatch("yellow", "Yellow", 0xFFE9CF52),
         Swatch("gold", "Gold", 0xFFC59F4C, metallic = true),
         Swatch("rosegold", "Rose gold", 0xFFC8948A, metallic = true),
         Swatch("clear", "Clear", 0xFFBFD4D8, clear = true),
@@ -70,48 +85,47 @@ object PartColors {
 }
 
 /** Main colour and trim (stripes, panel detail) for one part. */
-data class Paint(val main: String, val trim: String)
+data class Paint(val main: String, val trim: String) {
+    /** "Red and white", or "Clear over blue" for a clear top on a coloured base. */
+    val words: String get() {
+        val m = PartColors[main]; val t = PartColors[trim]
+        return if (m.clear) "Clear over ${t.label.lowercase()}" else "${m.label} and ${t.label.lowercase()}"
+    }
+}
 
 data class DroidBuild(
     val line: DroidLine = DroidLine.R,
-    val domeStyle: DomeStyle = DomeStyle.ROUND,
-    val dome: Paint = Paint("white", "blue"),
-    val body: Paint = Paint("white", "blue"),
+    val domeStyle: DomeStyle = DomeStyle.R2,
+    val dome: Paint = Paint("silver", "blue"),
+    val bodyStyle: BodyStyle = BodyStyle.R,
+    val body: Paint = Paint("white", "gray"),
     val legStyle: LegStyle = LegStyle.R,
     val legs: Paint = Paint("white", "blue"),
     val centerStyle: CenterStyle = CenterStyle.LEG,
     val center: Paint = Paint("white", "blue"),
     val accessories: Set<Accessory> = emptySet(),
-    val panelColor: String = "silver",
+    /** Colour of each fitted accessory that comes in more than one. */
+    val accents: Map<Accessory, String> = emptyMap(),
 ) {
-    /** Switching line resets the part shapes to that line's own, keeps the paint. */
-    fun withLine(l: DroidLine): DroidBuild {
-        val shapes = defaultFor(l)
-        return copy(
-            line = l,
-            domeStyle = shapes.domeStyle,
-            legStyle = shapes.legStyle,
-            centerStyle = shapes.centerStyle,
-            accessories = if (l.astromech) accessories else accessories.filterNot { it.astromechOnly }.toSet(),
-        )
-    }
+    fun accent(a: Accessory): String = accents[a]?.takeIf { it in a.colors } ?: a.colors.firstOrNull() ?: "gray"
+
+    /** A new line starts from that line's stock parts; accessories that still fit stay on. */
+    fun withLine(l: DroidLine): DroidBuild = defaultFor(l).copy(
+        accessories = if (l.astromech) accessories else accessories.filterNot { it.astromechOnly }.toSet(),
+        accents = accents,
+    )
 
     fun toggle(a: Accessory) = copy(accessories = if (a in accessories) accessories - a else accessories + a)
+    fun withAccent(a: Accessory, color: String) = copy(accents = accents + (a to color))
 
     companion object {
         fun defaultFor(l: DroidLine): DroidBuild = when (l) {
             DroidLine.R -> DroidBuild()
-            DroidLine.C -> DroidBuild(
-                line = l, domeStyle = DomeStyle.FLAT, dome = Paint("gray", "orange"), body = Paint("gray", "orange"),
-                legStyle = LegStyle.C, legs = Paint("gray", "white"), centerStyle = CenterStyle.WHEEL, center = Paint("gray", "black"),
-            )
-            DroidLine.ALT -> DroidBuild(
-                line = l, dome = Paint("white", "red"), body = Paint("white", "red"),
-                legStyle = LegStyle.ALT, legs = Paint("gray", "black"), centerStyle = CenterStyle.NONE, center = Paint("black", "gray"),
-            )
+            DroidLine.C -> PartsCatalog.apply(DroidBuild(line = l), "dome-c-orange", "body-c-white", "legs-c-white")
+            DroidLine.ALT -> PartsCatalog.apply(DroidBuild(line = l), "dome-alt-white", "body-alt-white", "legs-alt-white")
             DroidLine.BB -> DroidBuild(
                 line = l, dome = Paint("white", "orange"), body = Paint("white", "orange"),
-                legStyle = LegStyle.R, legs = Paint("white", "orange"), centerStyle = CenterStyle.NONE, center = Paint("white", "orange"),
+                centerStyle = CenterStyle.NONE,
             )
         }
 
@@ -119,18 +133,109 @@ data class DroidBuild(
     }
 }
 
+enum class Slot(val label: String) { DOME("Dome"), BODY("Body"), LEGS("Legs") }
+
+/** One part off the conveyor: a shape in its factory colours. Leg sets bring their center piece. */
+data class CatalogPart(
+    val id: String,
+    val slot: Slot,
+    /** Series stamp, as the chart labels it: R2, R5, C, A-LT. */
+    val series: String,
+    val paint: Paint,
+    val dome: DomeStyle = DomeStyle.R2,
+    val body: BodyStyle = BodyStyle.R,
+    val legs: LegStyle = LegStyle.R,
+    val center: CenterStyle = CenterStyle.LEG,
+    val centerPaint: Paint = paint,
+) {
+    val name: String get() = "$series ${slot.label.lowercase()}, ${paint.words.lowercase()}"
+
+    fun applyTo(b: DroidBuild): DroidBuild = when (slot) {
+        Slot.DOME -> b.copy(domeStyle = dome, dome = paint)
+        Slot.BODY -> b.copy(bodyStyle = body, body = paint)
+        Slot.LEGS -> b.copy(legStyle = legs, legs = paint, centerStyle = center, center = centerPaint)
+    }
+
+    fun fitted(b: DroidBuild): Boolean = when (slot) {
+        Slot.DOME -> b.domeStyle == dome && b.dome == paint
+        Slot.BODY -> b.bodyStyle == body && b.body == paint
+        Slot.LEGS -> b.legStyle == legs && b.legs == paint
+    }
+}
+
+object PartsCatalog {
+    private fun dome(id: String, series: String, s: DomeStyle, main: String, trim: String) =
+        CatalogPart("dome-$id", Slot.DOME, series, Paint(main, trim), dome = s)
+    private fun body(id: String, series: String, s: BodyStyle, main: String, trim: String) =
+        CatalogPart("body-$id", Slot.BODY, series, Paint(main, trim), body = s)
+    private fun legs(id: String, series: String, s: LegStyle, main: String, trim: String, center: CenterStyle, cMain: String = main, cTrim: String = trim) =
+        CatalogPart("legs-$id", Slot.LEGS, series, Paint(main, trim), legs = s, center = center, centerPaint = Paint(cMain, cTrim))
+
+    val ALL: List<CatalogPart> = listOf(
+        dome("r2-black", "R2", DomeStyle.R2, "black", "gray"),
+        dome("r2-red", "R2", DomeStyle.R2, "red", "white"),
+        dome("r2-blue", "R2", DomeStyle.R2, "silver", "blue"),
+        dome("r2-purple", "R2", DomeStyle.R2, "silver", "purple"),
+        dome("r3-blue", "R3", DomeStyle.R3, "clear", "blue"),
+        dome("r3-orange", "R3", DomeStyle.R3, "clear", "orange"),
+        dome("r3-black", "R3", DomeStyle.R3, "clear", "black"),
+        dome("r4-purple", "R4", DomeStyle.R4, "purple", "white"),
+        dome("r4-orange", "R4", DomeStyle.R4, "white", "orange"),
+        dome("r5-blue", "R5", DomeStyle.R5, "blue", "white"),
+        dome("r5-white", "R5", DomeStyle.R5, "white", "gray"),
+        dome("r5-black", "R5", DomeStyle.R5, "black", "gray"),
+        dome("r0-black", "R0", DomeStyle.R0, "black", "orange"),
+        dome("r0-white", "R0", DomeStyle.R0, "white", "black"),
+        dome("r6-black", "R6", DomeStyle.R6, "black", "white"),
+        dome("r6-red", "R6", DomeStyle.R6, "red", "white"),
+        dome("r6-purple", "R6", DomeStyle.R6, "purple", "white"),
+        dome("c-orange", "C", DomeStyle.C_FLAT, "orange", "yellow"),
+        dome("c-black", "C", DomeStyle.C_FLAT, "black", "red"),
+        dome("c-blue", "C", DomeStyle.C_FLAT, "blue", "gray"),
+        dome("c-gray", "C", DomeStyle.C_ROUND, "gray", "yellow"),
+        dome("alt-clear", "A-LT", DomeStyle.ALT, "clear", "black"),
+        dome("alt-white", "A-LT", DomeStyle.ALT, "white", "red"),
+
+        body("r-black", "R", BodyStyle.R, "black", "gray"),
+        body("r-red", "R", BodyStyle.R, "red", "gray"),
+        body("r-white", "R", BodyStyle.R, "white", "gray"),
+        body("c-white", "C", BodyStyle.C, "white", "gray"),
+        body("c-blue", "C", BodyStyle.C, "blue", "gray"),
+        body("alt-white", "A-LT", BodyStyle.ALT, "white", "red"),
+        body("alt-black", "A-LT", BodyStyle.ALT, "black", "gray"),
+
+        legs("r-white", "R", LegStyle.R, "white", "blue", CenterStyle.LEG),
+        legs("r-red", "R", LegStyle.R, "red", "gray", CenterStyle.LEG),
+        legs("r-black", "R", LegStyle.R, "black", "gray", CenterStyle.LEG),
+        legs("c-white", "C", LegStyle.C, "white", "yellow", CenterStyle.WHEEL, "gray", "black"),
+        legs("c-blue", "C", LegStyle.C, "blue", "gray", CenterStyle.WHEEL, "gray", "black"),
+        legs("alt-white", "A-LT", LegStyle.ALT, "white", "red", CenterStyle.NONE),
+        legs("alt-black", "A-LT", LegStyle.ALT, "black", "gray", CenterStyle.NONE),
+    )
+    private val byId = ALL.associateBy { it.id }
+
+    operator fun get(id: String): CatalogPart? = byId[id]
+    fun of(slot: Slot) = ALL.filter { it.slot == slot }
+
+    /** The catalog part in that slot of [b], or null when it's been painted by hand. */
+    fun fitted(b: DroidBuild, slot: Slot): CatalogPart? = of(slot).firstOrNull { it.fitted(b) }
+
+    fun apply(b: DroidBuild, vararg ids: String): DroidBuild = ids.fold(b) { acc, id -> byId.getValue(id).applyTo(acc) }
+}
+
 object BuildCodec {
     fun encode(b: DroidBuild): JSONObject = JSONObject().apply {
         put("line", b.line.name)
         put("domeStyle", b.domeStyle.name)
         put("dome", paint(b.dome))
+        put("bodyStyle", b.bodyStyle.name)
         put("body", paint(b.body))
         put("legStyle", b.legStyle.name)
         put("legs", paint(b.legs))
         put("centerStyle", b.centerStyle.name)
         put("center", paint(b.center))
         put("accessories", JSONArray().apply { b.accessories.sortedBy { it.ordinal }.forEach { put(it.name) } })
-        put("panelColor", b.panelColor)
+        put("accents", JSONObject().apply { b.accents.toSortedMap(compareBy { it.ordinal }).forEach { (a, c) -> put(a.name, c) } })
     }
 
     /** Missing or unknown fields fall back to the line's defaults; null only if it isn't an object at all. */
@@ -138,10 +243,16 @@ object BuildCodec {
         if (o == null) return null
         val line = enumOr(o.optString("line"), DroidLine.R)
         val d = DroidBuild.defaultFor(line)
+        val accents = buildMap {
+            o.optJSONObject("accents")?.let { a ->
+                a.keys().forEach { k -> val acc = Accessory.entries.firstOrNull { it.name == k }; val c = a.optString(k); if (acc != null && c in acc.colors) put(acc, c) }
+            }
+        }
         return DroidBuild(
             line = line,
             domeStyle = enumOr(o.optString("domeStyle"), d.domeStyle),
             dome = paint(o.optJSONObject("dome"), d.dome),
+            bodyStyle = enumOr(o.optString("bodyStyle"), d.bodyStyle),
             body = paint(o.optJSONObject("body"), d.body),
             legStyle = enumOr(o.optString("legStyle"), d.legStyle),
             legs = paint(o.optJSONObject("legs"), d.legs),
@@ -150,7 +261,7 @@ object BuildCodec {
             accessories = o.optJSONArray("accessories")?.let { arr ->
                 (0 until arr.length()).mapNotNull { i -> Accessory.entries.firstOrNull { it.name == arr.optString(i) } }.toSet()
             } ?: emptySet(),
-            panelColor = o.optString("panelColor").takeIf(PartColors::known) ?: d.panelColor,
+            accents = accents,
         )
     }
 
