@@ -1,5 +1,7 @@
 package io.droidremote
 
+import io.droidremote.art.BackdropStore
+import io.droidremote.art.Backdrops
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -120,6 +122,9 @@ data class LightCheck(val dome: DomeStyle, val step: Int = 0, val answers: Map<I
     val bit: Int? get() = DOME_LIGHT_BITS.getOrNull(step)
     val done: Boolean get() = step >= DOME_LIGHT_BITS.size
 }
+
+/** The backdrop behind the droid; [version] changes when the owner's photo is replaced, so it's reloaded. */
+data class BackdropChoice(val id: String, val version: Int = 0)
 
 /** Editing the build sheet of a droid that's already claimed. */
 data class BuildEdit(val address: String, val name: String, val build: DroidBuild)
@@ -279,6 +284,47 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
     fun setUseArt(on: Boolean) {
         _useArt.value = on
         prefs.edit { putBoolean("use_part_art", on) }
+    }
+
+    // ---------------- backdrop ----------------
+
+    private val backdrops = BackdropStore(app)
+    private val _backdrop = MutableStateFlow(BackdropChoice(loadBackdropId()))
+    val backdrop: StateFlow<BackdropChoice> = _backdrop
+    private val _hasOwnBackdrop = MutableStateFlow(backdrops.hasOwn)
+    val hasOwnBackdrop: StateFlow<Boolean> = _hasOwnBackdrop
+    private val _backdropNote = MutableStateFlow<String?>(null)
+    val backdropNote: StateFlow<String?> = _backdropNote
+
+    private fun loadBackdropId(): String {
+        val id = prefs.getString("backdrop", null) ?: return Backdrops.DEFAULT
+        return if (id == Backdrops.NONE || Backdrops.isBundled(id) || (id == Backdrops.OWN && backdrops.hasOwn)) id else Backdrops.DEFAULT
+    }
+
+    fun setBackdrop(id: String) {
+        if (id == Backdrops.OWN && !backdrops.hasOwn) return
+        if (id != Backdrops.NONE && id != Backdrops.OWN && !Backdrops.isBundled(id)) return
+        _backdrop.value = _backdrop.value.copy(id = id)
+        _backdropNote.value = null
+        prefs.edit { putString("backdrop", id) }
+    }
+
+    /** Use a photo the owner picked; null (the picker was closed) does nothing. */
+    fun importBackdrop(uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!backdrops.import(uri)) { _backdropNote.value = "Couldn't read that image. Try a JPEG or PNG."; return@launch }
+            _hasOwnBackdrop.value = true
+            _backdrop.value = BackdropChoice(Backdrops.OWN, _backdrop.value.version + 1)
+            _backdropNote.value = null
+            prefs.edit { putString("backdrop", Backdrops.OWN) }
+        }
+    }
+
+    fun removeOwnBackdrop() {
+        backdrops.clearOwn()
+        _hasOwnBackdrop.value = false
+        if (_backdrop.value.id == Backdrops.OWN) setBackdrop(Backdrops.DEFAULT)
     }
 
     // ---------------- connection ----------------

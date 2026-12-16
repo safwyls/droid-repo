@@ -1,5 +1,7 @@
 package io.droidremote.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -93,9 +95,10 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, initialTab: Int = -1, reques
 
     BackHandler(enabled = claim != null) { vm.claimBack() }
     val partArt by vm.drawingArt.collectAsState()
+    val backdrop by vm.backdrop.collectAsState()
     BackHandler(enabled = claim == null && buildEdit != null) { vm.editBuildCancel() }
 
-    CompositionLocalProvider(LocalPartArt provides partArt.takeIf { !it.isEmpty }) {
+    CompositionLocalProvider(LocalPartArt provides partArt.takeIf { !it.isEmpty }, LocalBackdrop provides backdrop) {
     Box(Modifier.fillMaxSize().background(Batuu.Stone).grit()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val c = claim
@@ -597,9 +600,10 @@ private fun LightsTab(vm: DroidViewModel) {
     val link by vm.linkState.collectAsState()
     val acc = listOf(RUnitLed.ACCESSORY_LEFT to "Left", RUnitLed.ACCESSORY_RIGHT to "Right")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-        Box(Modifier.fillMaxWidth().plate(Batuu.StoneDeep, 12.dp).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().plate(Batuu.StoneDeep, 12.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+            BackdropFill(LocalBackdrop.current, Modifier.matchParentSize())
             DroidFigure(
-                build, Modifier.height(300.dp), lit = on,
+                build, Modifier.padding(vertical = 12.dp).height(300.dp), lit = on,
                 description = "Drawing of ${active?.name ?: "the droid"}. Its parts are buttons; use the actions to turn the dome or play a sound.",
             ) { z ->
                 when (z) {
@@ -1157,6 +1161,7 @@ private fun SetupTab(vm: DroidViewModel) {
         Gauge("Dome start power", s.domeStart.toFloat(), 0f..220f, "${s.domeStart}") { v ->
             vm.updateSettings { it.copy(domeStart = v.roundToInt()) }
         }
+        BackdropSection(vm)
         PartArtSection(vm)
         Heading("Connection")
         SwitchRow("Chirp on connect", s.chirpOnConnect) { v -> vm.updateSettings { it.copy(chirpOnConnect = v) } }

@@ -11,6 +11,7 @@ An Android controller for Galaxy's Edge Droid Depot droids, built on community r
 The built-in reactions run inside the droid, so the app can't filter their motor commands or know in advance which ones roll the wheels, and nobody has published that. So it learns per droid: after a reaction plays unparked, the Routines tab asks whether the wheels moved. The lamp beside each reaction shows the answer (green stays put, red moves, dark not seen yet), and only green ones play while parked. Your own routines need none of this: drive steps are held while parked but dome, sound and light steps run, so **Shelf chatter** (dome, chirps and dome lights) works on a shelf as it is.
 - **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track. How many tracks a group holds depends on the personality chip, and a track the chip doesn't have plays nothing; groups 9 and 10 are usually empty. Press and hold a silent track to grey it out for that chip.
 - **Build sheet**: pick the droid's line, part shapes, colors and accessories, and the app draws it to match.
+- **Backdrop**: the droid stands in front of a photo on the Lights tab and the build sheet. Five come with the app, taken at Galaxy's Edge; Setup → Backdrop picks one, none, or a photo of your own (kept on the phone, scaled down to 1600 px).
 - **Lights**: dome and accessory lights on and off from keys, or handed back to the droid's own animation. A light check finds which lights each dome shows, and where. Above the keys, tap the drawn droid to turn its dome, play a sound or light its jets and blasters.
 - **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops). **Run** lists the presets and your own routines; tap Run to play one once. **Edit** picks a routine from a drop-down list, lets you change it, test it as it stands and save it. Presets stay as they ship, so saving one makes your own copy. Run also lists the droid's built-in park-reaction scripts.
 - **Beacons**: the phone broadcasts park location beacons or other-droid beacons, so the droid reacts the way it does in the park.
@@ -60,7 +61,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## Tests
 
-`./gradlew testDebugUnitTest` runs 212 tests on the JVM. They check every frame byte-for-byte against the reference implementations, the roster, build sheet and part drawings, and the view model against a fake droid that records each frame it's sent (`FakeHardware` swaps in for Bluetooth). Robolectric runs every screen, the claim flow, the GATT link against mocked Bluetooth objects, and the activity's gamepad handling.
+`./gradlew testDebugUnitTest` runs 219 tests on the JVM. They check every frame byte-for-byte against the reference implementations, the roster, build sheet and part drawings, and the view model against a fake droid that records each frame it's sent (`FakeHardware` swaps in for Bluetooth). Robolectric runs every screen, the claim flow, the GATT link against mocked Bluetooth objects, and the activity's gamepad handling.
 
 `./gradlew koverHtmlReportDebug` writes a coverage report to `app/build/reports/kover/htmlDebug`. CI runs `koverVerifyDebug`, which fails the build below 80% of lines; it's at 90%.
 
@@ -236,5 +237,7 @@ Left stick drives (one stick). Right stick X turns the dome. In split mode the l
 Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor's prop brief: bone keys for sounds, dark keys for everything else, ochre for the main action and oxide for Stop. Each key sits on a visible side wall and travels when pressed. Latching keys stay pressed in. The open tab is a latched bone key. Drive mode, on/off settings and beacon tags also get a chrome-ring lamp, the bezel-and-lens light from the original trilogy sets, mounted beside the key so your thumb never covers it. Panels are rounded sheet metal with slotted screws, on a dusk-stone palette. Type is Big Shoulders Stencil for headings and Archivo Narrow for text, both under the SIL Open Font License, with licenses in `licenses/`.
 
 ## Credits
+
+Backdrop photos by Sam (safwyls), taken at Star Wars: Galaxy's Edge.
 
 Part drawings by Sam (safwyls). The parts catalog follows Bobby Sussman's Droid Parts chart (Galaxy's Edge Explorers). Protocol knowledge comes from [pyDroidDepot](https://github.com/Graimalkin/pyDroidDepot) (MIT), [Droid-Toolbox](https://github.com/ruthsarian/Droid-Toolbox) (MIT) and [baptistelaget's WebBluetooth write-up](https://medium.com/@baptistelaget/controlling-disneys-droids-from-droid-depots-with-webbluetooth-febbabe50587). Not affiliated with Disney or Lucasfilm.

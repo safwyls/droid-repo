@@ -429,6 +429,26 @@ class BeaconsConsoleSetupTest : UiHarness() {
         rule.onNodeWithText("Dome start power set", substring = true).assertExists()
     }
 
+    @Test fun backdropPicker() {
+        make(); show(7)
+        rule.onNodeWithText("Backdrop").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Backdrop: None").performSemanticsAction(SemanticsActions.OnClick); idle()
+        assertEquals(io.droidremote.art.Backdrops.NONE, vm.backdrop.value.id)
+        rule.onNodeWithContentDescription("Backdrop: Speeder workshop").performSemanticsAction(SemanticsActions.OnClick); idle()
+        assertEquals("workshop", vm.backdrop.value.id)
+        rule.onNodeWithText("Use your own photo").assertExists()
+        // with a photo of your own, it gets a tile and can be removed
+        val f = java.io.File(app.cacheDir, "mine.png")
+        f.outputStream().use { android.graphics.Bitmap.createBitmap(40, 30, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        vm.importBackdrop(android.net.Uri.fromFile(f))
+        repeat(100) { if (!vm.hasOwnBackdrop.value) { Thread.sleep(20); idle() } }
+        rule.onNodeWithContentDescription("Backdrop: Your photo").performSemanticsAction(SemanticsActions.OnClick); idle()
+        assertEquals(io.droidremote.art.Backdrops.OWN, vm.backdrop.value.id)
+        tapFirst("Remove your photo")
+        assertFalse(vm.hasOwnBackdrop.value)
+        tapFirst("Use your own photo")
+    }
+
     @Test fun ownPartArt() {
         val dir = java.io.File(app.filesDir, "part-art").apply { mkdirs() }
         java.io.File(dir, "dome-r.svg").writeText("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect class="body" width="10" height="10"/></svg>""")
