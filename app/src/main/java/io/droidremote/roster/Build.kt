@@ -9,7 +9,7 @@ import org.json.JSONObject
  *
  * Part slots per line follow Disney's Droid Depot page: R, C and A-LT parts fit each other, BB is its own.
  * The part catalog follows Bobby Sussman's "Droid Parts, series R, C & A-LT" chart (v1.0, Galaxy's Edge
- * Explorers). The drawings are the app's own. Colours not in the catalog can still be set by hand.
+ * Explorers). The part drawings are Sam's (safwyls). Colours not in the catalog can still be set by hand.
  */
 
 enum class DroidLine(val label: String, val short: String) {
@@ -53,9 +53,20 @@ enum class Accessory(val label: String, val lights: Boolean = false, val astrome
     PANELS("Accessory panels", colors = listOf("silver", "gold", "rosegold", "teal", "blue", "yellow", "purple")),
     STRIPS("A-LT accent strips", colors = listOf("red", "gray")),
     ARMS("C dome arms", colors = listOf("gray", "orange")),
+    ANTENNA("C dome antenna"),
     EXTENDER("Body extender"),
     TOW_CABLE("Tow cable and crate"),
     DRUMS("Drum kit"),
+}
+
+/** R-series utility tools. They sit on the body's tall front panels, three a side; [slot] counts in from the edge. */
+enum class RTool(val label: String, val left: Boolean, val slot: Int) {
+    ARTICULATED_ARM("Articulated arm", left = true, slot = 0),
+    COMPUTER_TERMINAL("Computer terminal arm", left = true, slot = 1),
+    POWER_CHARGE("Power charge arm", left = true, slot = 2),
+    DATA_PROBE("Data probe", left = false, slot = 2),
+    GRASPING_ARM("Grasping arm", left = false, slot = 1),
+    UTILITY_SAW("Utility saw", left = false, slot = 0),
 }
 
 data class Swatch(val id: String, val label: String, val argb: Long, val clear: Boolean = false, val metallic: Boolean = false)
@@ -106,6 +117,8 @@ data class DroidBuild(
     val accessories: Set<Accessory> = emptySet(),
     /** Colour of each fitted accessory that comes in more than one. */
     val accents: Map<Accessory, String> = emptyMap(),
+    /** Tools on an R body's front panels. */
+    val tools: Set<RTool> = emptySet(),
 ) {
     fun accent(a: Accessory): String = accents[a]?.takeIf { it in a.colors } ?: a.colors.firstOrNull() ?: "gray"
 
@@ -113,8 +126,10 @@ data class DroidBuild(
     fun withLine(l: DroidLine): DroidBuild = defaultFor(l).copy(
         accessories = if (l.astromech) accessories else accessories.filterNot { it.astromechOnly }.toSet(),
         accents = accents,
+        tools = if (l.astromech) tools else emptySet(),
     )
 
+    fun toggle(t: RTool) = copy(tools = if (t in tools) tools - t else tools + t)
     fun toggle(a: Accessory) = copy(accessories = if (a in accessories) accessories - a else accessories + a)
     fun withAccent(a: Accessory, color: String) = copy(accents = accents + (a to color))
 
@@ -236,6 +251,7 @@ object BuildCodec {
         put("center", paint(b.center))
         put("accessories", JSONArray().apply { b.accessories.sortedBy { it.ordinal }.forEach { put(it.name) } })
         put("accents", JSONObject().apply { b.accents.toSortedMap(compareBy { it.ordinal }).forEach { (a, c) -> put(a.name, c) } })
+        put("tools", JSONArray().apply { b.tools.sortedBy { it.ordinal }.forEach { put(it.name) } })
     }
 
     /** Missing or unknown fields fall back to the line's defaults; null only if it isn't an object at all. */
@@ -262,6 +278,9 @@ object BuildCodec {
                 (0 until arr.length()).mapNotNull { i -> Accessory.entries.firstOrNull { it.name == arr.optString(i) } }.toSet()
             } ?: emptySet(),
             accents = accents,
+            tools = o.optJSONArray("tools")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> RTool.entries.firstOrNull { it.name == arr.optString(i) } }.toSet()
+            } ?: emptySet(),
         )
     }
 

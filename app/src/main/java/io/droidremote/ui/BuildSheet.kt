@@ -48,6 +48,7 @@ import io.droidremote.roster.DroidLine
 import io.droidremote.roster.LegStyle
 import io.droidremote.roster.Paint
 import io.droidremote.roster.PartColors
+import io.droidremote.roster.RTool
 import io.droidremote.roster.Swatch
 
 private val ACCESSORY_HINT = mapOf(
@@ -58,6 +59,7 @@ private val ACCESSORY_HINT = mapOf(
     Accessory.DETAIL to "The two pills across the top of an R body",
     Accessory.STRIPS to "Stripes along the body",
     Accessory.ARMS to "Jointed arms out of the dome",
+    Accessory.ANTENNA to "Chopper's antenna, on top of the dome",
     Accessory.EXTENDER to "Makes the body taller. Pair it with R side legs.",
     Accessory.DRUMS to null,
 )
@@ -139,6 +141,15 @@ fun BuildSheet(build: DroidBuild, onChange: (DroidBuild) -> Unit, modifier: Modi
                     if (a in build.accessories && a.colors.size > 1) {
                         PaintRow("Color", build.accent(a), a.colors) { onChange(build.withAccent(a, it)) }
                         Spacer(Modifier.height(6.dp))
+                    }
+                }
+            }
+            if (build.bodyStyle == BodyStyle.R) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
+                    Text("Tools", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
+                    Hint("They sit in the tall panels on the front of an R body, three a side.")
+                    RTool.entries.forEach { t ->
+                        SwitchRow(t.label, t in build.tools, if (t.left) "Left panel" else "Right panel") { onChange(build.toggle(t)) }
                     }
                 }
             }

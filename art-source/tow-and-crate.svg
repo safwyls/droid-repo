@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="479" height="356" viewBox="0 0 479 356"><g id="crate" stroke="#302F30" stroke-width="1.8" stroke-linejoin="round">
+<g id="body" fill="#515bc1"><path d="M303 172H465L474 181V342L465 351H303L294 342V181Z"/></g>
+<g id="accent" fill="#424ba2">
+<g transform="rotate(0 384 261.5)"><path d="M306 180H377V199H359L351 207H326V217H311V239H302V184Z"/><path d="M391 180H462L466 184V239H457V217H442V207H417L409 199H391Z"/></g><g transform="rotate(90 384 261.5)"><path d="M306 180H377V199H359L351 207H326V217H311V239H302V184Z"/><path d="M391 180H462L466 184V239H457V217H442V207H417L409 199H391Z"/></g><g transform="rotate(180 384 261.5)"><path d="M306 180H377V199H359L351 207H326V217H311V239H302V184Z"/><path d="M391 180H462L466 184V239H457V217H442V207H417L409 199H391Z"/></g><g transform="rotate(270 384 261.5)"><path d="M306 180H377V199H359L351 207H326V217H311V239H302V184Z"/><path d="M391 180H462L466 184V239H457V217H442V207H417L409 199H391Z"/></g>
+</g>
+<g id="shading" fill="none">
+<path d="M384 173V350M295 261.5H473M303 173L324 194M465 173L444 194M303 350L324 329M465 350L444 329"/>
+<path stroke="#848ce4" stroke-width="3" d="M311 185H348M397 185H435M299 223V253M299 269V301"/>
+<path fill="#333970" d="M321 239L340 204H428L447 239V284L428 319H340L321 284Z"/>
+<circle cx="384" cy="261.5" r="60" fill="#a6a6af" stroke-width="3"/>
+<circle cx="384" cy="261.5" r="51" fill="#e5e4e8"/>
+<path d="M335 248H433M335 275H433M370 212V311M398 212V311"/>
+<circle cx="384" cy="261.5" r="34" fill="#80818b"/>
+<circle cx="384" cy="261.5" r="27" fill="#37363c"/>
+<circle cx="384" cy="261.5" r="19" fill="#b4b4bc"/>
+<circle transform="rotate(45 384 261.5)" cx="384" cy="218" r="3.5" fill="#64656d"/><circle transform="rotate(135 384 261.5)" cx="384" cy="218" r="3.5" fill="#64656d"/><circle transform="rotate(225 384 261.5)" cx="384" cy="218" r="3.5" fill="#64656d"/><circle transform="rotate(315 384 261.5)" cx="384" cy="218" r="3.5" fill="#64656d"/>
+</g><path d="M303 172H465L474 181V342L465 351H303L294 342V181Z" fill="none" stroke-width="4.166667"/></g><g id="tow-cable" stroke="#302F30" stroke-linejoin="round" stroke-linecap="round">
+<path d="M22 22C191 31 214 141 286 198Q322 228 384 261.5" fill="none" stroke-width="10"/>
+<path d="M22 22C191 31 214 141 286 198Q322 228 384 261.5" fill="none" stroke="#74727a" stroke-width="3"/>
+<g id="fittings" fill="#cccbd0" stroke-width="4.166667">
+<path d="M5 7H22V12H37V18L55 21L53 31L37 29V34H22V38H5Z"/>
+<g transform="translate(384 261.5) rotate(31)"><path d="M-71 -6H-52V-10H-26V-14H-6Q10 0 -6 14H-26V10H-52V6H-71Z"/><path d="M-52 -9V9M-44 -9V9M-38 -9V9M-26 -13V13" fill="none" stroke-width="2"/></g>
+<path d="M22 12V34M37 18V29" stroke-width="2"/></g></g></svg>

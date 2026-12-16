@@ -91,11 +91,10 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, initialTab: Int = -1, reques
     var tab by rememberSaveable { mutableIntStateOf(if (initialTab >= 0) initialTab else if (roster.droids.isEmpty()) 0 else 1) }
 
     BackHandler(enabled = claim != null) { vm.claimBack() }
-    val partArt by vm.partArt.collectAsState()
-    val useArt by vm.useArt.collectAsState()
+    val partArt by vm.drawingArt.collectAsState()
     BackHandler(enabled = claim == null && buildEdit != null) { vm.editBuildCancel() }
 
-    CompositionLocalProvider(LocalPartArt provides partArt.takeIf { useArt && !it.isEmpty }) {
+    CompositionLocalProvider(LocalPartArt provides partArt.takeIf { !it.isEmpty }) {
     Box(Modifier.fillMaxSize().background(Batuu.Stone).grit()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val c = claim
@@ -963,8 +962,9 @@ private fun PartArtSection(vm: DroidViewModel) {
     val covered = art.covered()
     Heading("Part art")
     Hint(
-        "Load your own SVG drawings of the parts, one per shape, and they replace the built-in ones. " +
-            "Groups with the ids body and accent take each colorway's colors. The files stay on this phone.",
+        "The droids are drawn with Sam's part drawings. Load your own SVGs, one per shape, and they replace those. " +
+            "Draw them to the same scale as the bundled set and mark the joints with mount rects; the README has the details. " +
+            "The files stay on this phone.",
     )
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

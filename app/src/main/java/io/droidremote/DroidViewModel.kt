@@ -5,6 +5,10 @@ import android.content.Context
 import android.net.Uri
 import io.droidremote.art.PartArt
 import io.droidremote.art.PartArtStore
+import io.droidremote.art.loadBundledArt
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
@@ -175,12 +179,17 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     private val _ledsOn = MutableStateFlow(0)
     val ledsOn: StateFlow<Int> = _ledsOn
 
-    // ---- owner-supplied part art ----
+    // ---- part art: the bundled drawings, and any the owner loaded over them ----
     private val artStore = PartArtStore(app)
+    private val _bundledArt = MutableStateFlow(PartArt(emptyMap()))
     private val _partArt = MutableStateFlow(PartArt(emptyMap()))
+    /** The owner's own drawings. */
     val partArt: StateFlow<PartArt> = _partArt
     private val _useArt = MutableStateFlow(prefs.getBoolean("use_part_art", true))
     val useArt: StateFlow<Boolean> = _useArt
+    /** What the droid is drawn with. */
+    val drawingArt: StateFlow<PartArt> = combine(_bundledArt, _partArt, _useArt) { bundled, own, use -> if (use) bundled + own else bundled }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PartArt(emptyMap()))
     private val _artReport = MutableStateFlow<String?>(null)
     val artReport: StateFlow<String?> = _artReport
 
@@ -217,7 +226,10 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch { driveLoop() }
-        viewModelScope.launch(Dispatchers.IO) { runCatching { artStore.load() }.onSuccess { _partArt.value = it } }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { loadBundledArt(app) }.onSuccess { _bundledArt.value = it }
+            runCatching { artStore.load() }.onSuccess { _partArt.value = it }
+        }
     }
 
     // ---------------- part art ----------------
@@ -241,7 +253,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             artStore.clear()
             _partArt.value = PartArt(emptyMap())
-            _artReport.value = "Part drawings removed. The built-in drawings are back."
+            _artReport.value = "Your part drawings are removed. The bundled ones are back."
         }
     }
 

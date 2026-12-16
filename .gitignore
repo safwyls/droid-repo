@@ -11,3 +11,7 @@ captures/
 *.keystore
 *.b64
 *signing-secrets*
+art-source/raw/
+art-source/pack/
+art-source/__pycache__/
+art-source/assembled.png

@@ -111,4 +111,16 @@ class BuildTest {
     @Test fun unknownSwatchIsWhite() {
         assertEquals("white", PartColors["nope"].id)
     }
+
+    @Test fun toolsRoundTripAndStayOnAstromechs() {
+        val b = DroidBuild().toggle(RTool.UTILITY_SAW).toggle(RTool.ARTICULATED_ARM).toggle(Accessory.ANTENNA)
+        val back = BuildCodec.decode(BuildCodec.encode(b))!!
+        assertEquals(setOf(RTool.UTILITY_SAW, RTool.ARTICULATED_ARM), back.tools)
+        assertTrue(Accessory.ANTENNA in back.accessories)
+        assertEquals(b.tools, b.withLine(DroidLine.C).tools)
+        assertTrue(b.withLine(DroidLine.BB).tools.isEmpty())
+        // three a side, each in its own spot
+        assertEquals(3, RTool.entries.count { it.left })
+        RTool.entries.groupBy { it.left }.values.forEach { side -> assertEquals(setOf(0, 1, 2), side.map { it.slot }.toSet()) }
+    }
 }

@@ -22,7 +22,7 @@ fun parsePiece(name: String, text: String): ArtPiece {
     val marks = ArtMarks.parse(text) ?: error("no size")
     val svg = SVG.getFromString(text)
     // The app places each drawing by its viewBox. A width and height on the root (Inkscape and Illustrator
-    // always write them) would otherwise set the drawing's size and ignore the slot it is fitted to.
+    // always write them) would otherwise set the drawing's size and ignore where it's put.
     val vb = marks.viewBox
     svg.setDocumentViewBox(vb.left, vb.top, vb.width, vb.height)
     svg.setDocumentWidth("100%")
@@ -32,6 +32,9 @@ fun parsePiece(name: String, text: String): ArtPiece {
 
 /** Everything loaded, by lower-case file name without the extension. */
 class PartArt(val pieces: Map<String, ArtPiece>) {
+    /** These drawings, with [over]'s replacing any of the same name. */
+    operator fun plus(over: PartArt) = PartArt(pieces + over.pieces)
+
     val isEmpty: Boolean get() = pieces.isEmpty()
 
     fun get(key: ArtKey, colourway: String? = null): ArtPiece? =
@@ -47,6 +50,17 @@ class PartArt(val pieces: Map<String, ArtPiece>) {
 }
 
 data class ImportResult(val added: List<String>, val skipped: List<String>)
+
+/** The drawings that ship with the app, in assets/part-art. */
+fun loadBundledArt(context: Context): PartArt {
+    val names = context.assets.list(BUNDLED_DIR).orEmpty().filter { it.endsWith(".svg", true) }
+    val pieces = names.mapNotNull { n ->
+        runCatching { parsePiece(n.dropLast(4), context.assets.open("$BUNDLED_DIR/$n").use { it.readBytes().toString(Charsets.UTF_8) }) }.getOrNull()
+    }
+    return PartArt(pieces.associateBy { it.name.lowercase() })
+}
+
+const val BUNDLED_DIR = "part-art"
 
 /**
  * Keeps imported SVGs in the app's private files. Accepts single SVGs or a ZIP of them; only files

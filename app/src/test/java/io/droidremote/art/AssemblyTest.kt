@@ -1,0 +1,111 @@
+package io.droidremote.art
+
+import io.droidremote.roster.Accessory
+import io.droidremote.roster.DroidBuild
+import io.droidremote.roster.DroidLine
+import io.droidremote.roster.PartsCatalog
+import io.droidremote.roster.RTool
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.abs
+
+/** Puts droids together from the bundled drawings themselves. */
+class AssemblyTest {
+    private val dir = File("src/main/assets/part-art")
+    private val marks: Map<String, ArtMarks> = dir.listFiles { f -> f.name.endsWith(".svg") }!!
+        .associate { it.nameWithoutExtension.lowercase() to ArtMarks.parse(it.readText())!! }
+
+    private fun find(key: ArtKey, id: String?): Pair<ArtKey, ArtMarks>? =
+        (id?.let { marks[it] } ?: key.names.firstNotNullOfOrNull { marks[it.lowercase()] })?.let { key to it }
+
+    private fun scene(b: DroidBuild) = Assembly.build(b, ::find) { it.second }!!
+
+    @Test fun everyShapeShips() {
+        val missing = ArtKey.entries.filter { k -> k.names.none { it.lowercase() in marks } }
+        assertEquals(emptyList<ArtKey>(), missing)
+        assertTrue("dome-alt-clear" in marks)
+    }
+
+    @Test fun everyCatalogDroidStandsOnTheGround() {
+        for (line in listOf(DroidLine.R, DroidLine.C, DroidLine.ALT)) {
+            val s = scene(DroidBuild.defaultFor(line))
+            // legs and center pieces touch the ground; only the outline's stroke and the frame's padding
+            // reach past it
+            assertEquals(0f, s.bounds.bottom, 4.5f)
+            assertTrue("$line dome above body", s.dome.bottom <= s.body.top + 4f)
+            // symmetric about the centre line
+            assertEquals(0f, (s.body.left + s.body.right) / 2f, 1f)
+        }
+    }
+
+    @Test fun rLegsReachTheBodyTop() {
+        // the R leg's shoulder tab on the body's bump puts the leg's top level with the body's
+        val s = scene(DroidBuild())
+        val leg = s.pieces.first { it.key == ArtKey.LEG_R && !it.mirror }.rect(marks["r-leg"]!!)
+        val body = marks["r-body"]!!
+        val bodyTop = body.mount("dome").bottom + s.pieces.first { it.key == ArtKey.BODY_R }.dy
+        assertTrue("leg top ${leg.top} body top $bodyTop", abs(leg.top - bodyTop) < 15f)
+        // the leg's shoulder tab lands on the body's bump
+        val tab = s.pieces.first { it.key == ArtKey.LEG_R && !it.mirror }.place(marks["r-leg"]!!.mount("body"))
+        assertEquals(body.mount("legs").left + s.pieces.first { it.key == ArtKey.BODY_R }.dx, tab.left, 0.5f)
+    }
+
+    @Test fun mixedPartsStillJoin() {
+        // an A-LT dome on an R body and legs, the owner's R9-S3
+        val b = PartsCatalog.apply(DroidBuild(), "dome-alt-white")
+        val s = scene(b)
+        // the dome's frame runs a little past its seat
+        assertEquals(s.body.top, s.dome.bottom, 4f)
+        val clear = scene(PartsCatalog.apply(DroidBuild(), "dome-alt-clear"))
+        assertNotNull(clear.pieces.firstOrNull { it.item.second === marks["dome-alt-clear"] })
+    }
+
+    @Test fun accessoriesOnlyWhenFitted() {
+        val plain = scene(DroidBuild())
+        assertNull(plain.accLeft)
+        assertTrue(plain.glows.isEmpty())
+        val kit = scene(DroidBuild().toggle(Accessory.JETS).toggle(Accessory.BLASTERS).toggle(Accessory.TOW_CABLE))
+        val left = kit.accLeft!!; val right = kit.accRight!!
+        assertEquals(-left.left, right.right, 0.5f)
+        assertTrue(left.right <= kit.body.left)
+        assertEquals(4, kit.glows.size)
+        assertTrue(kit.pieces.any { it.key == ArtKey.TOW })
+        // the crate sits on the ground
+        val tow = kit.pieces.first { it.key == ArtKey.TOW }
+        assertEquals(0f, tow.place(marks["tow-cable"]!!.mount("ground")).bottom, 0.5f)
+    }
+
+    @Test fun toolsStandInTheFrontPanels() {
+        val s = scene(DroidBuild().copy(tools = RTool.entries.toSet()))
+        val tools = s.pieces.filter { it.key.name.startsWith("TOOL_") }
+        assertEquals(6, tools.size)
+        val body = marks["r-body"]!!
+        val bdy = s.pieces.first { it.key == ArtKey.BODY_R }.dy
+        tools.forEach { t -> assertEquals(body.mount("tools-left").bottom + bdy, t.place(t.item.second.mount("body")).bottom, 0.5f) }
+    }
+
+    @Test fun armsAndAntennaPlugIntoTheDome() {
+        val s = scene(DroidBuild.defaultFor(DroidLine.C).toggle(Accessory.ARMS).toggle(Accessory.ANTENNA))
+        val antenna = s.pieces.first { it.key == ArtKey.ANTENNA }
+        assertTrue(antenna.rect(marks["c-antenna"]!!).bottom <= s.dome.top + 10f)
+        assertEquals(2, s.pieces.count { it.key == ArtKey.ARM_LEFT || it.key == ArtKey.ARM_RIGHT })
+    }
+
+    @Test fun bbHasNoScene() {
+        assertNull(Assembly.build(DroidBuild.defaultFor(DroidLine.BB), ::find) { it.second })
+    }
+
+    @Test fun framingKeepsTheDroidOnTheGrid() {
+        for (b in listOf(DroidBuild(), DroidBuild().toggle(Accessory.TOW_CABLE).toggle(Accessory.DRUMS).copy(tools = RTool.entries.toSet()))) {
+            val f = Framed.of(scene(b), Accessory.DRUMS in b.accessories)
+            val all = f.grid(f.scene.bounds)
+            assertTrue(all.left >= 1.9f && all.right <= 98.1f && all.top >= 1.9f)
+            assertEquals(Framed.GROUND, all.bottom, 0.6f)
+            f.drums?.let { assertTrue(it.left >= 1.9f) }
+        }
+    }
+}

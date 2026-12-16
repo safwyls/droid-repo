@@ -105,7 +105,7 @@ R, C and A-LT parts fit each other, so any dome, body and leg set can go on any 
 | Leg sets | R (3, with center leg), C (2, with center wheel), A-LT (2, treads, no center) |
 | Extras | jet and blaster attachments (light up from the accessory port, mask 8/16), body detail pieces, accessory panels, A-LT accent strips, C dome arms, body extender, tow cable and crate, drum kit |
 
-The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-LT* chart (v1.0, [Galaxy's Edge Explorers](https://galaxysedgeexplorers.com)). The drawings are the app's own, not traces of the chart. Droid Depot keeps changing its range, so every slot also has **Paint your own**: pick the shape, then main and trim colors from 14 swatches.
+The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-LT* chart (v1.0, [Galaxy's Edge Explorers](https://galaxysedgeexplorers.com)). The part drawings are Sam's own (see Part art below), not traces of the chart. Droid Depot keeps changing its range, so every slot also has **Paint your own**: pick the shape, then main and trim colors from 14 swatches.
 
 ![Drawn droids, the build step and the Lights tab](docs/build.png)
 
@@ -113,21 +113,42 @@ When a droid has no build sheet yet, the Lights tab draws a guess from its perso
 
 Control is the same for every line, because the line can't be read from the droid either. The drawing leaves the dome lights out, because which lights each dome shows, and where, isn't known yet (see Dome lights below).
 
-## Custom part art
+## Part art
 
-You can replace the built-in drawings with your own. In **Setup → Part art**, load SVG files, or a ZIP of them. Each file replaces one part shape everywhere it's drawn: the droid, the part tiles and the Lights tab. The files are copied into the app's private storage and stay on the phone; the app ships no part art of its own. Turn them off with **Use my part drawings**, or remove them with **Remove all**.
+The droids are drawn with Sam's part drawings, one SVG per part shape, in `app/src/main/assets/part-art`. They're all drawn to one scale, and the app works out each droid's size and joints from the parts themselves:
 
-One drawing per shape covers every colorway. In each SVG:
+- the side legs stand on the ground, and the body hangs from them by its shoulder bumps;
+- the center leg or wheel stands on the ground under the body's middle, and the body extender hangs under the skirt;
+- the dome sits on the body's dome ring; Chopper's arms and antenna plug into the dome's top;
+- jets and blasters clip to the outside of the legs (with both, the blaster clips outside the jet), and glow when their accessory light is on;
+- R-series tools stand in the tall front panels of an R body, three a side: articulated arm, computer terminal arm and power charge arm on the left; utility saw, grasping arm and data probe on the right;
+- the tow cable hooks onto the body's right side, with its crate on the ground.
 
-- the group with `id="body"` takes the colorway's main color, and `id="accent"` its trim color (`main` and `trim` work too, as ids or classes). Anything else, such as a `shading` group, keeps its own colors. Child shapes shouldn't set their own `fill`.
-- a `glass` group is a clear-plastic overlay. For clear colorways (the R3s, the clear A-LT), the body takes the base color and the glass shows at 45% opacity.
-- an optional rect with `id="anchor"` marks the part of the drawing that fills the slot, for example the body without the dome ring drawn above it. Without one, the whole viewBox is used.
-- put markers at the top level, in viewBox units, not inside a transformed group.
-- the viewBox sets the drawing's units. A `width` and `height` on the root, which Inkscape and Illustrator always write, are ignored.
+A droid that fits is drawn at the same scale as any other, so droids compare by size; a wide one (tow crate, articulated arm, drum kit) is shrunk to fit. The drum kit is still a placeholder drawing.
 
-Domes are fitted to the body's width and sit on its top edge. Bodies are fitted to the same width and stand on the skirt line, and a body drawing replaces the built-in skirt. Side legs and center pieces are fitted to their height and stand on the ground. The right leg is the left one mirrored, and so is the right dome arm unless you supply `C-arm-right.svg`. The other extras sit where the built-in ones do.
+### Your own drawings
 
-A file named after a catalog part, like `dome-r6-red.svg`, overrides the shape's file for that one colorway, for parts whose paint pattern differs. Files can be up to 1 MB each, and up to 200 per load. Anything not named below is skipped and listed in the report.
+In **Setup → Part art**, load SVG files, or a ZIP of them, to replace any of the bundled drawings. Each file replaces one part shape everywhere it's drawn: the droid, the part tiles and the Lights tab. The files stay in the app's private storage. Turn them off with **Use my part drawings**, or remove them with **Remove all**; the bundled drawings come back.
+
+The easiest start is to edit the bundled files. In each SVG:
+
+- coordinates are in the bundled set's units. Keep a replacement at the same scale as the part it replaces.
+- shapes with `class="body"` take the colorway's main color and `class="accent"` its trim. Each keeps its drawn color as a `fill` attribute (not in `style`), and `data-main` and `data-trim` on the root name that colorway, which is then drawn exactly as drawn. Anything without a class keeps its colors.
+- `class="detail"` (the R body's pills), `class="panels"` (the R body's lower boxes) and `class="strips"` (the A-LT grille fills) take the matching accessory's color when it's fitted.
+- rects with ids `mount-…` mark the joints, at the top level, in viewBox units, outside any transformed group. A missing mount falls back to an edge of the drawing.
+
+| Part | Mounts |
+|---|---|
+| Body | `mount-dome` (top of the dome ring), `mount-legs` (the shoulder bumps), `mount-extender` (bottom of the skirt), `mount-tow`, and on the R body `mount-tools-left` and `mount-tools-right` (the front panels) |
+| Dome | `mount-body` (its seat), `mount-arm-left`, `mount-arm-right`, `mount-antenna` |
+| Side leg | `mount-body` (the shoulder tab), `mount-acc` (where jets and blasters clip), `mount-ground` |
+| Center leg or wheel | `mount-ground` |
+| Jet, blaster | `mount-leg` (the clip), `mount-glow` (where it lights up) |
+| Arm, antenna | `mount-dome` (the plug) |
+| Tool, extender | `mount-body` (the plug, or the top edge) |
+| Tow cable | `mount-body` (the hook end), `mount-ground` (the crate's bottom) |
+
+Side legs, jets, blasters and the left dome arm are drawn for the left side and mirrored for the right. A file named after a catalog part, like `dome-r6-red.svg`, overrides the shape's file for that one colorway; the clear A-LT dome ships that way, as `dome-alt-clear.svg`. Files can be up to 1 MB each, and up to 200 per load. Anything not named below is skipped and listed in the report.
 
 | File | Part | Also accepted |
 |---|---|---|
@@ -143,18 +164,24 @@ A file named after a catalog part, like `dome-r6-red.svg`, overrides the shape's
 | `R-body.svg` | R body |  |
 | `C-body.svg` | C body |  |
 | `A-LT-body.svg` | A-LT body | `AL7-body.svg` |
-| `R-leg.svg` | R side leg | `R-leg-front.svg` |
-| `C-leg.svg` | C side leg | `C-leg-front.svg` |
-| `A-LT-leg.svg` | A-LT side leg | `AL7-leg-front.svg` |
-| `R-center-leg.svg` | R center leg | `R-foot-front.svg` |
-| `C-center-wheel.svg` | C center wheel | `C-wheel-front.svg` |
+| `R-leg.svg` | R side leg |  |
+| `C-leg.svg` | C side leg |  |
+| `A-LT-leg.svg` | A-LT side leg | `AL7-leg.svg` |
+| `R-center-leg.svg` | R center leg |  |
+| `C-center-wheel.svg` | C center wheel |  |
 | `C-arm-left.svg` | C dome arm, left |  |
-| `C-arm-right.svg` | C dome arm, right |  |
-| `R-pill-upper.svg` | Body detail piece, upper | `R-strip-upper.svg` |
-| `R-pill-lower.svg` | Body detail piece, lower | `R-strip-lower.svg` |
-| `A-LT-strip-long.svg` | A-LT accent strip, long | `AL7-long.svg` |
-| `A-LT-strip-short.svg` | A-LT accent strip, short | `AL7-short.svg` |
-| `extender.svg` | Body extender | `C-AL7-bracket.svg` |
+| `C-arm-right.svg` | C dome arm, right (optional) |  |
+| `C-antenna.svg` | C dome antenna |  |
+| `extender.svg` | Body extender |  |
+| `jet.svg` | Jet | `jet-left.svg` |
+| `blaster.svg` | Blaster | `blaster-left.svg` |
+| `tow-cable.svg` | Tow cable and crate |  |
+| `tool-articulated-arm.svg` | Articulated arm |  |
+| `tool-computer-terminal.svg` | Computer terminal arm |  |
+| `tool-power-charge.svg` | Power charge arm |  |
+| `tool-data-probe.svg` | Data probe |  |
+| `tool-grasping-arm.svg` | Grasping arm |  |
+| `tool-utility-saw.svg` | Utility saw |  |
 
 ## Stick tuning
 
@@ -194,4 +221,4 @@ Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor
 
 ## Credits
 
-The parts catalog follows Bobby Sussman's Droid Parts chart (Galaxy's Edge Explorers). Protocol knowledge comes from [pyDroidDepot](https://github.com/Graimalkin/pyDroidDepot) (MIT), [Droid-Toolbox](https://github.com/ruthsarian/Droid-Toolbox) (MIT) and [baptistelaget's WebBluetooth write-up](https://medium.com/@baptistelaget/controlling-disneys-droids-from-droid-depots-with-webbluetooth-febbabe50587). Not affiliated with Disney or Lucasfilm.
+Part drawings by Sam (safwyls). The parts catalog follows Bobby Sussman's Droid Parts chart (Galaxy's Edge Explorers). Protocol knowledge comes from [pyDroidDepot](https://github.com/Graimalkin/pyDroidDepot) (MIT), [Droid-Toolbox](https://github.com/ruthsarian/Droid-Toolbox) (MIT) and [baptistelaget's WebBluetooth write-up](https://medium.com/@baptistelaget/controlling-disneys-droids-from-droid-depots-with-webbluetooth-febbabe50587). Not affiliated with Disney or Lucasfilm.

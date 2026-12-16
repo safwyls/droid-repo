@@ -1,0 +1,158 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3553.60 1444.94 76.00 269.00" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;">
+  <title>tool-utility-saw</title>
+  <g transform="matrix(1,0,0,1,3093.603659,1086.935862)">
+    <path d="M486,418L506,418L506,435C512.667,441.667 512.667,448 506,454L506,488C520.667,494 522,501 510,509L501,509L497,618L494,623L486,623L483,618L486,418Z" style="fill:rgb(201,204,215);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:4.17px;stroke-linecap:butt;stroke-miterlimit:4;" />
+  </g>
+  <g transform="matrix(1,0,0,1,3093.603659,1086.935862)">
+    <g>
+      <circle cx="499" cy="445" r="9" style="fill:rgb(201,204,215);stroke:rgb(48,47,48);stroke-width:1.5px;stroke-linecap:butt;stroke-miterlimit:4;" />
+    </g>
+    <g>
+      <circle cx="499" cy="445" r="5.04" style="fill:rgb(239,240,245);stroke:rgb(48,47,48);stroke-width:1.5px;stroke-linecap:butt;stroke-miterlimit:4;" />
+    </g>
+    <g>
+      <circle cx="507" cy="499" r="9" style="fill:rgb(201,204,215);stroke:rgb(48,47,48);stroke-width:1.5px;stroke-linecap:butt;stroke-miterlimit:4;" />
+    </g>
+    <g>
+      <circle cx="507" cy="499" r="5.04" style="fill:rgb(239,240,245);stroke:rgb(48,47,48);stroke-width:1.5px;stroke-linecap:butt;stroke-miterlimit:4;" />
+    </g>
+    <g>
+      <rect x="486" y="611" width="8" height="8" style="fill:rgb(239,240,245);stroke:rgb(48,47,48);stroke-width:1.5px;stroke-linecap:butt;stroke-miterlimit:4;" />
+    </g>
+  </g>
+  <g id="Utility-saw-body" transform="matrix(1,0,0,1,3093.603659,1086.935862)">
+    <path d="M498,362L500.7,365.12L503.9,362.52L506.02,366.06L509.63,364.05L511.1,367.9L515,366.56L515.78,370.61L519.85,369.95L519.92,374.08L524.05,374.15L523.39,378.22L527.44,379L526.1,382.9L529.95,384.37L527.94,387.98L531.48,390.1L528.88,393.3L532,396L528.88,398.7L531.48,401.9L527.94,404.02L529.95,407.63L526.1,409.1L527.44,413L523.39,413.78L524.05,417.85L519.92,417.92L519.85,422.05L515.78,421.39L515,425.44L511.1,424.1L509.63,427.95L506.02,425.94L503.9,429.48L500.7,426.88L498,430L495.3,426.88L492.1,429.48L489.98,425.94L486.37,427.95L484.9,424.1L481,425.44L480.22,421.39L476.15,422.05L476.08,417.92L471.95,417.85L472.61,413.78L468.56,413L469.9,409.1L466.05,407.63L468.06,404.02L464.52,401.9L467.12,398.7L464,396L467.12,393.3L464.52,390.1L468.06,387.98L466.05,384.37L469.9,382.9L468.56,379L472.61,378.22L471.95,374.15L476.08,374.08L476.15,369.95L480.22,370.61L481,366.56L484.9,367.9L486.37,364.05L489.98,366.06L492.1,362.52L495.3,365.12L498,362Z" style="fill:rgb(201,204,215);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+  </g>
+  <g id="Utility-saw-accent" transform="matrix(1,0,0,1,3093.603659,1086.935862)">
+    <g>
+      <path d="M504,383L511,369L516,372L508,385L504,383Z" style="fill:rgb(231,55,62);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+      <g>
+        <path d="M509,386L518,373L521,376L512,388L509,386Z" style="fill:rgb(41,39,45);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+      </g>
+    </g>
+    <g transform="matrix(-0,1,-1,-0,894,-102)">
+      <path d="M504,383L511,369L516,372L508,385L504,383Z" style="fill:rgb(231,55,62);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+      <g>
+        <path d="M509,386L518,373L521,376L512,388L509,386Z" style="fill:rgb(41,39,45);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+      </g>
+    </g>
+    <g transform="matrix(-1,-0,0,-1,996,792)">
+      <path d="M504,383L511,369L516,372L508,385L504,383Z" style="fill:rgb(231,55,62);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+      <g>
+        <path d="M509,386L518,373L521,376L512,388L509,386Z" style="fill:rgb(41,39,45);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+      </g>
+    </g>
+    <g transform="matrix(0,-1,1,0,102,894)">
+      <path d="M504,383L511,369L516,372L508,385L504,383Z" style="fill:rgb(231,55,62);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+      <g>
+        <path d="M509,386L518,373L521,376L512,388L509,386Z" style="fill:rgb(41,39,45);fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+      </g>
+    </g>
+  </g>
+  <g id="Utility-saw-shading" transform="matrix(1,0,0,1,3093.603659,1086.935862)">
+    <g>
+      <circle cx="498" cy="396" r="13" style="fill:rgb(201,204,215);stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+    </g>
+    <g>
+      <circle cx="498" cy="396" r="7.28" style="fill:rgb(239,240,245);stroke:rgb(48,47,48);stroke-width:1.5px;stroke-miterlimit:4;" />
+    </g>
+  </g>
+  <g id="Utility-saw-outline" transform="matrix(1,0,0,1,3093.603659,1086.935862)">
+    <path d="M498,362L500.7,365.12L503.9,362.52L506.02,366.06L509.63,364.05L511.1,367.9L515,366.56L515.78,370.61L519.85,369.95L519.92,374.08L524.05,374.15L523.39,378.22L527.44,379L526.1,382.9L529.95,384.37L527.94,387.98L531.48,390.1L528.88,393.3L532,396L528.88,398.7L531.48,401.9L527.94,404.02L529.95,407.63L526.1,409.1L527.44,413L523.39,413.78L524.05,417.85L519.92,417.92L519.85,422.05L515.78,421.39L515,425.44L511.1,424.1L509.63,427.95L506.02,425.94L503.9,429.48L500.7,426.88L498,430L495.3,426.88L492.1,429.48L489.98,425.94L486.37,427.95L484.9,424.1L481,425.44L480.22,421.39L476.15,422.05L476.08,417.92L471.95,417.85L472.61,413.78L468.56,413L469.9,409.1L466.05,407.63L468.06,404.02L464.52,401.9L467.12,398.7L464,396L467.12,393.3L464.52,390.1L468.06,387.98L466.05,384.37L469.9,382.9L468.56,379L472.61,378.22L471.95,374.15L476.08,374.08L476.15,369.95L480.22,370.61L481,366.56L484.9,367.9L486.37,364.05L489.98,366.06L492.1,362.52L495.3,365.12L498,362Z" style="fill:none;fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:4.17px;stroke-miterlimit:4;" />
+  </g>
+  <rect id="mount-body" x="3587.60" y="1708.94" width="8.00" height="1.00" fill="none" />
+  <defs>
+    <linearGradient id="_Linear1" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(106,37,-37,106,0,0)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.56" style="stop-color:rgb(250,250,250);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(139,139,139);stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="_Linear2" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(246,173,-173,246,0,0)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.56" style="stop-color:rgb(250,250,250);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(139,139,139);stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="_Linear3" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(261,266,-266,261,0,0)">
+      <stop offset="0" style="stop-color:rgb(138,138,138);stop-opacity:1" />
+      <stop offset="0.45" style="stop-color:rgb(221,221,221);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="_Linear4" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(261,259,-259,261,0,0)">
+      <stop offset="0" style="stop-color:rgb(138,138,138);stop-opacity:1" />
+      <stop offset="0.45" style="stop-color:rgb(221,221,221);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="_Linear5" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1,0,0,-1,0,0.788235)">
+      <stop offset="0" style="stop-color:rgb(136,136,136);stop-opacity:1" />
+      <stop offset="0.5" style="stop-color:rgb(238,238,238);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(153,153,153);stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="_Linear6" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1,0,0,-1,0,3.357143)">
+      <stop offset="0" style="stop-color:rgb(136,136,136);stop-opacity:1" />
+      <stop offset="0.5" style="stop-color:rgb(238,238,238);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(153,153,153);stop-opacity:1" />
+    </linearGradient>
+    <radialGradient id="_Radial7" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-1,0,0,1,0,0)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(153,153,153);stop-opacity:1" />
+    </radialGradient>
+    <linearGradient id="_Linear8" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1,0,0,-1,0,2.857143)">
+      <stop offset="0" style="stop-color:rgb(136,136,136);stop-opacity:1" />
+      <stop offset="0.5" style="stop-color:rgb(238,238,238);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(153,153,153);stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="_Linear9" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1,0,0,-1,0,2.857143)">
+      <stop offset="0" style="stop-color:rgb(136,136,136);stop-opacity:1" />
+      <stop offset="0.5" style="stop-color:rgb(238,238,238);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(153,153,153);stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="_Linear10" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1,0,0,-1,0,2.731699)">
+      <stop offset="0" style="stop-color:rgb(25,25,25);stop-opacity:1" />
+      <stop offset="0.48" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(23,23,23);stop-opacity:1" />
+    </linearGradient>
+    <radialGradient id="_Radial11" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(28.08,0,0,28.08,56.08,38.6)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.34" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+      <stop offset="0.77" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(8,8,8);stop-opacity:1" />
+    </radialGradient>
+    <radialGradient id="_Radial12" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(28.08,0,0,28.08,56.08,38.6)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.34" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+      <stop offset="0.77" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(8,8,8);stop-opacity:1" />
+    </radialGradient>
+    <radialGradient id="_Radial13" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(28.08,0,0,28.08,56.08,38.6)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.34" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+      <stop offset="0.77" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(8,8,8);stop-opacity:1" />
+    </radialGradient>
+    <radialGradient id="_Radial14" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(28.08,0,0,28.08,56.08,38.6)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.34" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+      <stop offset="0.77" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(8,8,8);stop-opacity:1" />
+    </radialGradient>
+    <radialGradient id="_Radial15" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(28.08,0,0,28.08,56.08,38.6)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.34" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+      <stop offset="0.77" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(8,8,8);stop-opacity:1" />
+    </radialGradient>
+    <radialGradient id="_Radial16" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(19.44,0,0,19.44,186.44,97.8)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.34" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+      <stop offset="0.77" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(8,8,8);stop-opacity:1" />
+    </radialGradient>
+    <radialGradient id="_Radial17" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(19.44,0,0,19.44,186.44,97.8)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.34" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+      <stop offset="0.77" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(8,8,8);stop-opacity:1" />
+    </radialGradient>
+  </defs>
+</svg>
