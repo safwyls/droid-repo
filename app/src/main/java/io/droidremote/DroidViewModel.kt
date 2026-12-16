@@ -25,6 +25,8 @@ import io.droidremote.protocol.Frames
 import io.droidremote.protocol.Motor
 import io.droidremote.protocol.Parking
 import io.droidremote.protocol.PRESET_ROUTINES
+import io.droidremote.protocol.RoutineBook
+import io.droidremote.protocol.RoutineDraft
 import io.droidremote.protocol.RoutineParser
 import io.droidremote.protocol.Calibrate
 import io.droidremote.protocol.DriveMix
@@ -41,6 +43,7 @@ import io.droidremote.roster.DomeStyle
 import io.droidremote.roster.LightSpot
 import io.droidremote.roster.Designations
 import io.droidremote.roster.Roster
+import io.droidremote.roster.SilentTracks
 import io.droidremote.roster.RosterCodec
 import io.droidremote.roster.SavedDroid
 import kotlinx.coroutines.Job
@@ -176,8 +179,15 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     val routineRunning: StateFlow<String?> = _routineRunning
     private var routineJob: Job? = null
 
-    private val _routineText = MutableStateFlow(prefs.getString("routine_text", null) ?: PRESET_ROUTINES.values.first())
-    val routineText: StateFlow<String> = _routineText
+    // ---- routines: the presets and the owner's own, and the one open in the editor ----
+    private val _routines = MutableStateFlow(loadRoutines())
+    val routines: StateFlow<RoutineBook> = _routines
+    private val _draft = MutableStateFlow(
+        prefs.getString("routine_open", null)?.let { RoutineDraft.open(_routines.value, it) }
+            ?: _routines.value.saved.firstOrNull()?.let { RoutineDraft.open(_routines.value, it.name) }
+            ?: RoutineDraft.open(_routines.value, PRESET_ROUTINES.keys.first())!!,
+    )
+    val draft: StateFlow<RoutineDraft> = _draft
 
     private val _beaconActive = MutableStateFlow<String?>(null)
     val beaconActive: StateFlow<String?> = _beaconActive
@@ -750,6 +760,17 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playRandom(group: Int) = fire(Frames.playRandom(group))
     fun playTrack(group: Int, track: Int) = fire(*Frames.playTrack(group, track).toTypedArray())
+
+    // ---- tracks the owner found silent, per personality chip ----
+    private val _silent = MutableStateFlow(SilentTracks.decode(prefs.getString("silent_tracks", null)))
+    val silentTracks: StateFlow<SilentTracks> = _silent
+
+    /** Mark or unmark a track as silent on the active droid's chip. */
+    fun toggleSilent(group: Int, track: Int) {
+        val chip = _roster.value.active?.personality ?: return
+        _silent.value = _silent.value.toggle(chip, group, track)
+        prefs.edit { putString("silent_tracks", _silent.value.encode()) }
+    }
     fun cycleTrack() = fire(Frames.cycleTrack())
 
     fun setVolume(v: Int) {
@@ -879,13 +900,68 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- routines ----------------
 
-    fun setRoutineText(t: String) {
-        _routineText.value = t
-        prefs.edit { putString("routine_text", t) }
+    /**
+     * The owner's saved routines. Before routines could be saved there was one text box; if what was in it isn't
+     * a preset, it becomes the owner's first routine.
+     */
+    private fun loadRoutines(): RoutineBook {
+        prefs.getString("routines", null)?.let { return RoutineBook.decode(it) }
+        val old = prefs.getString("routine_text", null)
+        var book = RoutineBook()
+        if (old != null && old.isNotBlank() && old !in PRESET_ROUTINES.values) book = book.save(book.freeName("My routine"), old)
+        prefs.edit { putString("routines", book.encode()); remove("routine_text") }
+        return book
     }
 
-    fun runRoutine(name: String = "Routine") {
-        val result = RoutineParser.parse(_routineText.value)
+    private fun setDraft(d: RoutineDraft) {
+        _draft.value = d
+        prefs.edit { putString("routine_open", d.source) }
+    }
+
+    /** Open a preset (as a copy to save under a new name) or one of the owner's routines in the editor. */
+    fun openRoutine(name: String) { RoutineDraft.open(_routines.value, name)?.let(::setDraft) }
+
+    fun newRoutine() = setDraft(RoutineDraft.new(_routines.value))
+
+    fun setDraftText(t: String) { _draft.value = _draft.value.copy(text = t) }
+
+    fun setDraftName(n: String) { _draft.value = _draft.value.copy(name = n.take(RoutineBook.MAX_NAME)) }
+
+    /** Save the editor's routine; false (with a log line) if its name won't do. */
+    fun saveDraft(): Boolean {
+        val d = _draft.value
+        val book = _routines.value
+        d.nameProblem(book)?.let { log("Can't save: $it"); return false }
+        val saved = book.save(d.name, d.text, d.replacing(book))
+        _routines.value = saved
+        prefs.edit { putString("routines", saved.encode()) }
+        setDraft(RoutineDraft(d.name.trim(), d.text, d.name.trim()))
+        log("Saved routine ${d.name.trim()}")
+        return true
+    }
+
+    /** Delete the owner's routine open in the editor; presets can't be deleted. */
+    fun deleteDraft() {
+        val book = _routines.value
+        val name = _draft.value.replacing(book) ?: return
+        val left = book.delete(name)
+        _routines.value = left
+        prefs.edit { putString("routines", left.encode()) }
+        setDraft(left.saved.firstOrNull()?.let { RoutineDraft.open(left, it.name) } ?: RoutineDraft.new(left))
+        log("Deleted routine $name")
+    }
+
+    /** Run a preset or saved routine once. */
+    fun runSaved(name: String) {
+        val r = _routines.value.find(name) ?: return
+        runRoutine(r.name, r.text)
+    }
+
+    /** Run the editor's routine as it stands, saved or not. Start on a gamepad does this too. */
+    fun testDraft() = _draft.value.let { runRoutine(it.name.trim().ifEmpty { "Routine" }, it.text) }
+
+    fun runRoutine(name: String, text: String) {
+        val result = RoutineParser.parse(text)
         if (!result.ok) { result.errors.forEach { log("Routine: $it") }; return }
         if (link.state.value != LinkState.READY) { log("Connect to a droid first"); return }
         routineJob?.cancel()

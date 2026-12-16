@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_Y -> vm.playRandom(2)
             KeyEvent.KEYCODE_BUTTON_L1 -> vm.emergencyStop()
             KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_THUMBR -> vm.centerDome()
-            KeyEvent.KEYCODE_BUTTON_START -> vm.runRoutine("Gamepad routine")
+            KeyEvent.KEYCODE_BUTTON_START -> vm.testDraft()
             KeyEvent.KEYCODE_BUTTON_SELECT -> vm.stopRoutine()
             KeyEvent.KEYCODE_DPAD_UP -> vm.setVolume(vm.volume.value + 2)
             KeyEvent.KEYCODE_DPAD_DOWN -> vm.setVolume(vm.volume.value - 2)

@@ -101,7 +101,10 @@ object RUnitLed {
     const val ALL = 31
 }
 
-/** Audio groups on a personality chip, 1-based as shown to the user. */
+/**
+ * Audio groups on a personality chip, 1-based as shown to the user, named after Droid-Toolbox's table. How many
+ * tracks each holds varies by chip; asking for one that isn't there plays nothing.
+ */
 val AUDIO_GROUPS = listOf(
     1 to "Market / general",
     2 to "Droid Depot",
@@ -111,8 +114,8 @@ val AUDIO_GROUPS = listOf(
     6 to "Dok-Ondar's",
     7 to "First Order",
     8 to "Activation",
-    9 to "Motor sound",
-    10 to "Empty",
+    9 to "Unused accessory (often empty)",
+    10 to "Unused (empty)",
     11 to "Blaster accessory",
     12 to "Thruster accessory",
 )

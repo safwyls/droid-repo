@@ -1,8 +1,15 @@
 package io.droidremote.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -156,6 +163,7 @@ fun KeyCap(
     contentAlignment: Alignment = Alignment.TopStart,
     padding: PaddingValues = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
     minHeight: Dp = 44.dp,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -170,7 +178,10 @@ fun KeyCap(
     val side = if (enabled) tone.side else Batuu.StoneDeep
     Box(
         modifier
-            .clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
+            .then(
+                if (onLongClick == null) Modifier.clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
+                else Modifier.combinedClickable(source, indication = null, enabled = enabled, role = role, onLongClick = onLongClick, onClick = onClick),
+            )
             .padding(bottom = KeyDepth)
             .heightIn(min = minHeight)
             .drawBehind {
@@ -218,16 +229,19 @@ fun PlateButton(
     center: Boolean = false,
     latched: Boolean = false,
     lamp: Boolean? = null,
+    textColor: Color? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     KeyCap(
         onClick, modifier, tone, enabled, latched, lamp,
         contentAlignment = if (center) Alignment.Center else Alignment.TopStart,
         padding = padding,
+        onLongClick = onLongClick,
     ) {
         Text(
             text,
             style = style,
-            color = if (enabled) tone.text else Batuu.Dust.copy(alpha = 0.7f),
+            color = if (!enabled) Batuu.Dust.copy(alpha = 0.7f) else textColor ?: tone.text,
             textAlign = if (center) TextAlign.Center else TextAlign.Start,
         )
     }
@@ -430,3 +444,72 @@ fun Hint(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = Batuu.Dust)
 
 fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
+
+/** One section of a [Dropdown]: an optional heading, then its choices as (value, label). */
+data class DropdownSection<T>(val heading: String?, val options: List<Pair<T, String>>)
+
+/**
+ * A key that drops a list open, for choices that grow past what a grid of keys can hold, like routines. The
+ * key shows the current choice and a chevron; the list opens on a stone panel, the current choice lit with a
+ * lamp beside it, in [sections] with their headings.
+ */
+@Composable
+fun <T> Dropdown(
+    sections: List<DropdownSection<T>>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String = "Choose",
+) {
+    var open by remember { mutableStateOf(false) }
+    val current = sections.flatMap { it.options }.firstOrNull { it.first == selected }?.second
+    Column(modifier) {
+        if (label != null) Text(label, style = MaterialTheme.typography.labelMedium, color = Batuu.Dust, modifier = Modifier.padding(bottom = 4.dp))
+        Box {
+            KeyCap(
+                { open = true }, Modifier.fillMaxWidth().semantics {
+                    stateDescription = current ?: placeholder
+                    contentDescription = "${label ?: "Choice"}: ${current ?: placeholder}. Opens a list."
+                },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        current ?: placeholder, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge, color = if (current != null) Batuu.Canvas else Batuu.Dust,
+                    )
+                    Text(if (open) "▴" else "▾", style = MaterialTheme.typography.labelLarge, color = Batuu.Ochre)
+                }
+            }
+            DropdownMenu(
+                expanded = open,
+                onDismissRequest = { open = false },
+                containerColor = Batuu.StoneDeep,
+                border = BorderStroke(1.dp, Batuu.Edge),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.widthIn(min = 220.dp),
+            ) {
+                sections.forEachIndexed { i, section ->
+                    if (section.options.isEmpty()) return@forEachIndexed
+                    if (section.heading != null) {
+                        if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Batuu.Edge))
+                        Text(
+                            section.heading, style = MaterialTheme.typography.labelMedium, color = Batuu.Ochre,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                    }
+                    section.options.forEach { (value, text) ->
+                        DropdownMenuItem(
+                            text = { Text(text, style = MaterialTheme.typography.bodyLarge) },
+                            onClick = { open = false; onSelect(value) },
+                            leadingIcon = { Lamp(value == selected, Batuu.Verdigris, 6.dp) },
+                            colors = MenuDefaults.itemColors(textColor = Batuu.Canvas),
+                            modifier = Modifier.semantics { if (value == selected) stateDescription = "selected" },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

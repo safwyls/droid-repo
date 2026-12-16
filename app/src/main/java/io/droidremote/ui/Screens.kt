@@ -540,8 +540,17 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, domeStick: Boo
 @Composable
 private fun SoundTab(vm: DroidViewModel) {
     val volume by vm.volume.collectAsState()
+    val silent by vm.silentTracks.collectAsState()
+    val roster by vm.roster.collectAsState()
+    val chip = roster.active?.personality
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
+            Hint(
+                "How many tracks each group holds depends on the droid's personality chip, and a track the chip doesn't have " +
+                    "plays nothing. Nobody has published the counts, so press and hold a track that stays silent to grey it out " +
+                    "for this chip.",
+                Modifier.padding(bottom = 8.dp),
+            )
             Gauge(
                 "Volume", volume.toFloat(), 0f..31f, "$volume", steps = 30,
                 hint = "The droid can't report its volume, so this shows the last value you set.",
@@ -559,9 +568,13 @@ private fun SoundTab(vm: DroidViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..6).forEach { t ->
+                        val quiet = chip != null && silent.isSilent(chip, group, t)
                         PlateButton(
-                            "$t", { vm.playTrack(group, t) }, Modifier.weight(1f),
-                            tone = Tone.Bone, center = true, padding = PaddingValues(vertical = 8.dp),
+                            "$t", { vm.playTrack(group, t) },
+                            Modifier.weight(1f).semantics { stateDescription = if (quiet) "silent on this chip" else "" },
+                            tone = if (quiet) Tone.Metal else Tone.Bone, center = true, padding = PaddingValues(vertical = 8.dp),
+                            textColor = if (quiet) Batuu.Dust.copy(alpha = 0.6f) else null,
+                            onLongClick = if (chip != null) ({ vm.toggleSilent(group, t) }) else null,
                         )
                     }
                 }
@@ -738,51 +751,131 @@ private fun LampToggle(label: String, lit: Boolean, modifier: Modifier = Modifie
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RoutinesTab(vm: DroidViewModel) {
-    val text by vm.routineText.collectAsState()
-    val running by vm.routineRunning.collectAsState()
-    val parsed = remember(text) { RoutineParser.parse(text) }
-    var showHelp by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-        Hint("Load a preset or write your own. Start on a gamepad runs whatever is here.")
-        Spacer(Modifier.height(8.dp))
-        // The lamp marks the preset that's loaded, until the text is edited.
-        val loaded = PRESET_ROUTINES.entries.firstOrNull { it.value == text }?.key
-        ChoiceGrid(PRESET_ROUTINES.keys.map { it to it }, loaded, { vm.setRoutineText(PRESET_ROUTINES.getValue(it)) }, columns = 2)
+        Selector(listOf(false to "Run", true to "Edit"), editing, { editing = it })
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = text,
-            onValueChange = vm::setRoutineText,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, color = Batuu.Canvas),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth().height(260.dp),
-            colors = fieldColors(),
-            shape = MaterialTheme.shapes.medium,
-        )
-        Spacer(Modifier.height(4.dp))
-        if (parsed.ok) {
-            Text(
-                "${parsed.steps.size} steps, about ${"%.1f".format(RoutineParser.duration(parsed.steps) / 1000.0)} s",
-                style = MaterialTheme.typography.bodyMedium, color = Batuu.Dust,
-            )
-        } else {
-            parsed.errors.take(4).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Batuu.OxideHi) }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlateButton("Run", { vm.runRoutine() }, Modifier.weight(1f), tone = Tone.Ochre, enabled = parsed.ok && running == null, center = true)
-            PlateButton("Stop", { vm.stopRoutine() }, Modifier.weight(1f), tone = Tone.Oxide, enabled = running != null, center = true)
-            PlateButton(if (showHelp) "Hide help" else "Commands", { showHelp = !showHelp }, Modifier.weight(1f), center = true)
-        }
-        if (showHelp) {
-            Text(
-                ROUTINE_HELP,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = Batuu.Canvas,
-                modifier = Modifier.padding(top = 10.dp).fillMaxWidth().plate(Batuu.StoneDeep, 8.dp).padding(12.dp),
-            )
-        }
-        StoredScripts(vm)
+        if (editing) RoutineEditor(vm) else RoutineRunner(vm)
     }
+}
+
+/** Run view: every routine as a row; Run plays it once. The droid's own reactions follow. */
+@Composable
+internal fun RoutineRunner(vm: DroidViewModel) {
+    val book by vm.routines.collectAsState()
+    val running by vm.routineRunning.collectAsState()
+    Hint("Tap Run to play a routine once. Write your own, or change a copy of a preset, in Edit.")
+    Spacer(Modifier.height(8.dp))
+    PlateButton("Stop", { vm.stopRoutine() }, Modifier.fillMaxWidth(), tone = Tone.Oxide, enabled = running != null, center = true)
+    Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 10.dp).padding(horizontal = 12.dp, vertical = 4.dp)) {
+        book.all.forEachIndexed { i, r ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Batuu.Edge.copy(alpha = 0.5f)))
+            val parsed = remember(r.text) { RoutineParser.parse(r.text) }
+            val on = running == r.name
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Lamp(on, Batuu.Ochre, 7.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.name, style = MaterialTheme.typography.bodyLarge, color = Batuu.Canvas)
+                    Text(
+                        buildString {
+                            append(if (book.isPreset(r.name)) "Preset" else "Yours")
+                            if (parsed.ok) append(", about ${"%.0f".format(RoutineParser.duration(parsed.steps) / 1000.0)} s")
+                            else append(", has errors: fix it in Edit")
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = if (parsed.ok) Batuu.Dust else Batuu.OxideHi,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                PlateButton(if (on) "Running" else "Run", { vm.runSaved(r.name) }, tone = Tone.Ochre, enabled = parsed.ok && running == null, center = true)
+            }
+        }
+    }
+    StoredScripts(vm)
+}
+
+/** Edit view: pick a routine, change it, test it as it stands, save it. Presets save as your own copy. */
+@Composable
+internal fun RoutineEditor(vm: DroidViewModel) {
+    val book by vm.routines.collectAsState()
+    val draft by vm.draft.collectAsState()
+    val running by vm.routineRunning.collectAsState()
+    val parsed = remember(draft.text) { RoutineParser.parse(draft.text) }
+    val fromPreset = draft.source?.let(book::isPreset) == true
+    val nameProblem = draft.nameProblem(book)
+    val dirty = draft.dirty(book)
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by remember(draft.source) { mutableStateOf(false) }
+
+    val NEW = "\u0000new"
+    Dropdown(
+        listOf(
+            DropdownSection("Yours", book.saved.map { it.name to it.name } + (NEW to "New routine")),
+            DropdownSection("Presets", PRESET_ROUTINES.keys.map { it to it }),
+        ),
+        selected = draft.source,
+        onSelect = { if (it == NEW) vm.newRoutine() else vm.openRoutine(it) },
+        label = "Routine",
+        placeholder = "New routine",
+    )
+    if (fromPreset) Hint("Presets stay as they ship. Saving makes this your own copy.", Modifier.padding(top = 6.dp))
+    Spacer(Modifier.height(10.dp))
+    OutlinedTextField(
+        value = draft.name,
+        onValueChange = vm::setDraftName,
+        label = { Text("Name") },
+        singleLine = true,
+        isError = nameProblem != null && dirty,
+        supportingText = if (nameProblem != null && dirty) ({ Text(nameProblem) }) else null,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Batuu.Canvas),
+        modifier = Modifier.fillMaxWidth(),
+        colors = fieldColors(),
+        shape = MaterialTheme.shapes.medium,
+    )
+    Spacer(Modifier.height(6.dp))
+    OutlinedTextField(
+        value = draft.text,
+        onValueChange = vm::setDraftText,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, color = Batuu.Canvas),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().height(260.dp),
+        colors = fieldColors(),
+        shape = MaterialTheme.shapes.medium,
+    )
+    Spacer(Modifier.height(4.dp))
+    if (parsed.ok) {
+        Text(
+            "${parsed.steps.size} steps, about ${"%.1f".format(RoutineParser.duration(parsed.steps) / 1000.0)} s" + if (dirty) ". Not saved." else ". Saved.",
+            style = MaterialTheme.typography.bodyMedium, color = if (dirty) Batuu.Ochre else Batuu.Dust,
+        )
+    } else {
+        parsed.errors.take(4).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Batuu.OxideHi) }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PlateButton("Test", { vm.testDraft() }, Modifier.weight(1f), tone = Tone.Ochre, enabled = parsed.ok && running == null, center = true)
+        PlateButton("Stop", { vm.stopRoutine() }, Modifier.weight(1f), tone = Tone.Oxide, enabled = running != null, center = true)
+        PlateButton("Save", { vm.saveDraft() }, Modifier.weight(1f), enabled = dirty && nameProblem == null, center = true)
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val mine = draft.replacing(book) != null
+        PlateButton(
+            if (confirmDelete) "Delete for good" else "Delete", { if (confirmDelete) vm.deleteDraft() else confirmDelete = true },
+            Modifier.weight(1f), tone = if (confirmDelete) Tone.Oxide else Tone.Metal, enabled = mine, center = true,
+        )
+        PlateButton(if (showHelp) "Hide help" else "Commands", { showHelp = !showHelp }, Modifier.weight(1f), center = true)
+    }
+    if (showHelp) {
+        Text(
+            ROUTINE_HELP,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            color = Batuu.Canvas,
+            modifier = Modifier.padding(top = 10.dp).fillMaxWidth().plate(Batuu.StoneDeep, 8.dp).padding(12.dp),
+        )
+    }
+    Hint("Start on a gamepad runs the routine open here, saved or not.", Modifier.padding(top = 10.dp))
 }
 
 /**
