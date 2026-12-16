@@ -11,7 +11,7 @@ import io.droidremote.roster.DroidLine
 /**
  * A photo behind the droid, with where a droid would stand in it. [anchorX]/[anchorY] is that spot on the floor
  * (0..1 of the picture), [perInch] how tall an inch is there (a share of the picture's height, from the horizon
- * and things of known size around it), and [viewX] where the view centres when it can't show the whole width.
+ * and things of known size around it), and [viewX] where a thumbnail of it centres.
  */
 data class BackdropPhoto(
     val id: String,
@@ -56,36 +56,21 @@ object Backdrops {
     /** The largest edge an owner's photo is kept at: plenty for a phone screen, small on disk. */
     const val MAX_EDGE = 2048
 
-    /** An R unit's real height: the view zooms so one would fill a share of it, if the photo allows. */
-    const val REF_INCHES = 42.9f
-    /** The Lights tab shows the scene; the build sheet zooms in so the parts are clear. */
-    const val SCENE_SHARE = 0.30f
-    const val BUILD_SHARE = 0.50f
-    /** Screen pixels per photo pixel at most, so a small photo isn't blown up into mush (the droid gets smaller instead). */
-    const val MAX_ZOOM = 3f
-    /** Room under the droid's feet, as a share of the view. */
-    const val FOOT_ROOM = 0.08f
 }
 
-/**
- * How a photo sits in a [boxW] x [boxH] view with the droid at its anchor: the photo is drawn at [zoom] screen
- * pixels per photo pixel (zoomed so an R unit fills [share] of the height) with its top-left at (-[left], -[top]); the droid's feet go at ([footX], [footY]); an inch
- * there is [pxPerInch] screen pixels.
- */
-data class SceneLayout(val zoom: Float, val left: Float, val top: Float, val footX: Float, val footY: Float, val pxPerInch: Float)
+/** A photo drawn at [zoom] screen pixels per photo pixel, with its top-left at (-[left], -[top]) in the view. */
+data class PhotoLayout(val zoom: Float, val left: Float, val top: Float)
 
-fun sceneLayout(p: BackdropPhoto, imgW: Int, imgH: Int, boxW: Float, boxH: Float, share: Float = Backdrops.SCENE_SHARE): SceneLayout {
-    val refPx = Backdrops.REF_INCHES * p.perInch * imgH
-    val zoom = maxOf(minOf(share * boxH / refPx, Backdrops.MAX_ZOOM), boxW / imgW, boxH / imgH)
+/**
+ * Fits a photo to a droid already laid out in a [boxW] x [boxH] view: its feet at ([feetX], [feetY]) and
+ * [pxPerInch] screen pixels to the real droid's inch. The photo is zoomed so an inch at its anchor matches and
+ * moved so the anchor is under the feet; if that would leave a gap at an edge, it zooms or slides just enough to fill the view.
+ */
+fun photoLayout(p: BackdropPhoto, imgW: Int, imgH: Int, boxW: Float, boxH: Float, feetX: Float, feetY: Float, pxPerInch: Float): PhotoLayout {
+    val zoom = maxOf(pxPerInch / (p.perInch * imgH), boxW / imgW, boxH / imgH)
     val w = imgW * zoom
     val h = imgH * zoom
-    val ax = p.anchorX * w
-    val ay = p.anchorY * h
-    // centre on the composition, but keep the droid well inside the view, and the view inside the photo
-    val margin = boxW * 0.2f
-    val left = (p.viewX * w - boxW / 2f).coerceIn(ax - boxW + margin, ax - margin).coerceIn(0f, w - boxW)
-    val top = (ay - boxH * (1f - Backdrops.FOOT_ROOM)).coerceIn(0f, h - boxH)
-    return SceneLayout(zoom, left, top, ax - left, ay - top, p.perInch * imgH * zoom)
+    return PhotoLayout(zoom, (p.anchorX * w - feetX).coerceIn(0f, w - boxW), (p.anchorY * h - feetY).coerceIn(0f, h - boxH))
 }
 
 /** Loads the bundled backdrops and keeps the owner's own photo in the app's private files. */

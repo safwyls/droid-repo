@@ -38,7 +38,7 @@ class DroidStageTest {
             CompositionLocalProvider(LocalPartArt provides art, LocalBackdrop provides BackdropChoice(id), LocalInspectionMode provides true) {
                 Column {
                     DroidStage(DroidBuild(), Modifier.fillMaxWidth().height(324.dp), Modifier.height(300.dp), "R unit")
-                    DroidStage(DroidBuild.defaultFor(DroidLine.BB), Modifier.fillMaxWidth().height(324.dp), Modifier.height(300.dp), "BB unit", share = Backdrops.BUILD_SHARE)
+                    DroidStage(DroidBuild.defaultFor(DroidLine.BB), Modifier.fillMaxWidth().height(324.dp), Modifier.height(300.dp), "BB unit")
                 }
             }
         }
@@ -47,11 +47,11 @@ class DroidStageTest {
 
     private fun height(desc: String) = rule.onNodeWithContentDescription(desc).getBoundsInRoot().let { it.bottom - it.top }
 
-    @Test fun onAPhotoTheDroidIsLifeSize() {
+    @Test fun onAPhotoTheDroidKeepsItsSize() {
         stage("corridor")
-        // an R unit fills about a quarter of the view at the scene share, so its figure is far shorter than without a photo
-        assertTrue(height("R unit") < 200.dp)
-        assertTrue(height("BB unit") > 0.dp)
+        // the photo is fitted to the droid, not the other way round, so it's as easy to tap as without one
+        rule.onNodeWithContentDescription("R unit").assertHeightIsAtLeast(299.dp)
+        rule.onNodeWithContentDescription("BB unit").assertHeightIsAtLeast(299.dp)
     }
 
     @Test fun withoutAPhotoTheFigureFillsTheStage() {

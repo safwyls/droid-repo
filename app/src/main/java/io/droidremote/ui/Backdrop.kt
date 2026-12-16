@@ -1,16 +1,19 @@
 package io.droidremote.ui
 
+import io.droidremote.art.photoLayout
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import kotlin.math.roundToInt
 import io.droidremote.roster.DroidBuild
-import io.droidremote.art.sceneLayout
 import io.droidremote.art.Framed
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -104,9 +107,10 @@ fun BackdropFill(choice: BackdropChoice, modifier: Modifier = Modifier, maxEdge:
 }
 
 /**
- * The droid with the backdrop chosen in Setup. On one of the bundled photos it stands on the photo's floor at
- * the size of a real droid of its line (R2-D2's 1.09 m for an astromech, BB-8's 67 cm), and the view zooms around
- * it ([sceneLayout]). With no backdrop, or a photo of the owner's own, it's drawn at [figure] over the picture.
+ * The droid with the backdrop chosen in Setup. The droid is drawn at [figure], the same size with or without a
+ * backdrop, so it's as easy to tap. On one of the bundled photos the photo is zoomed and moved to fit it: the droid
+ * stands on the photo's floor, and the scene is to scale for a real droid of its line (R2-D2's 1.09 m for an
+ * astromech, BB-8's 67 cm). A photo of the owner's own has no scale, so it just fills the view.
  */
 @Composable
 fun DroidStage(
@@ -115,7 +119,6 @@ fun DroidStage(
     figure: Modifier,
     description: String,
     lit: Int = 0,
-    share: Float = Backdrops.SCENE_SHARE,
     onTap: ((DroidZone) -> Unit)? = null,
 ) {
     val choice = LocalBackdrop.current
@@ -126,11 +129,18 @@ fun DroidStage(
     val k = frame?.k ?: Framed.REF_SCALE
     // sheet units from the ground to the top of the drawing, which stands for the real droid's height
     val tallUnits = frame?.scene?.bounds?.let { -it.top }?.takeIf { it > 0f } ?: 913f
+    var placed by remember { mutableStateOf<Rect?>(null) }
     BoxWithConstraints(modifier.clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-        if (photo != null && image != null) {
-            val box = constraints
-            val l = remember(photo, image, box.maxWidth, box.maxHeight, share) {
-                sceneLayout(photo, image.width, image.height, box.maxWidth.toFloat(), box.maxHeight.toFloat(), share)
+        val box = constraints
+        val fig = placed
+        if (photo != null && image != null && fig != null) {
+            // where DroidFigure draws: its 100 x 110 grid, fitted and centred in the space it was given
+            val s = minOf(fig.width / Framed.GW, fig.height / Framed.GH)
+            val feetX = fig.left + (fig.width - Framed.GW * s) / 2f + Framed.GW / 2f * s
+            val feetY = fig.top + (fig.height - Framed.GH * s) / 2f + Framed.GROUND * s
+            val pxPerInch = tallUnits * k * s / Backdrops.realInches(build.line)
+            val l = remember(photo, image, box.maxWidth, box.maxHeight, feetX, feetY, pxPerInch) {
+                photoLayout(photo, image.width, image.height, box.maxWidth.toFloat(), box.maxHeight.toFloat(), feetX, feetY, pxPerInch)
             }
             Canvas(Modifier.matchParentSize()) {
                 drawImage(
@@ -140,20 +150,13 @@ fun DroidStage(
                 )
             }
             Scrim(Modifier.matchParentSize())
-            // screen pixels per grid unit, so the drawing is as tall as the real droid at that spot in the photo
-            val s = l.pxPerInch * Backdrops.realInches(build.line) / (tallUnits * k)
-            val density = LocalDensity.current
-            DroidFigure(
-                build,
-                Modifier.align(Alignment.TopStart)
-                    .offset { IntOffset((l.footX - Framed.GW / 2f * s).roundToInt(), (l.footY - Framed.GROUND * s).roundToInt()) }
-                    .size(with(density) { (Framed.GW * s).toDp() }, with(density) { (Framed.GH * s).toDp() }),
-                lit = lit, description = description, onTap = onTap,
-            )
-        } else {
-            if (image != null) BackdropFill(choice, Modifier.matchParentSize())
-            DroidFigure(build, figure, lit = lit, description = description, onTap = onTap)
+        } else if (photo == null && image != null) {
+            BackdropFill(choice, Modifier.matchParentSize())
         }
+        DroidFigure(
+            build, figure.onPlaced { c -> placed = Rect(c.positionInParent(), c.size.toSize()) },
+            lit = lit, description = description, onTap = onTap,
+        )
     }
 }
 
