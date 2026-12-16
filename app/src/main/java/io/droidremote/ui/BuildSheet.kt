@@ -1,5 +1,6 @@
 package io.droidremote.ui
 
+import io.droidremote.art.Backdrops
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -72,12 +73,10 @@ fun BuildStage(build: DroidBuild, onChange: (DroidBuild) -> Unit, name: String, 
         val wide = maxWidth > maxHeight * 1.1f
         val figureHeight = maxHeight * 0.32f
         val figure = @Composable { m: Modifier ->
-            Box(m.background(Batuu.StoneDeep.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-                BackdropFill(LocalBackdrop.current, Modifier.matchParentSize())
-                Box(Modifier.matchParentSize().padding(10.dp), contentAlignment = Alignment.Center) {
-                    DroidFigure(build, Modifier.fillMaxHeight(), description = "Drawing of ${name.ifBlank { "the droid" }} as built")
-                }
-            }
+            DroidStage(
+                build, m.background(Batuu.StoneDeep.copy(alpha = 0.5f)), figure = Modifier.padding(10.dp).fillMaxHeight(),
+                description = "Drawing of ${name.ifBlank { "the droid" }} as built", share = Backdrops.BUILD_SHARE,
+            )
         }
         if (wide) {
             Row(Modifier.fillMaxSize()) {

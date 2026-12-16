@@ -600,18 +600,16 @@ private fun LightsTab(vm: DroidViewModel) {
     val link by vm.linkState.collectAsState()
     val acc = listOf(RUnitLed.ACCESSORY_LEFT to "Left", RUnitLed.ACCESSORY_RIGHT to "Right")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-        Box(Modifier.fillMaxWidth().plate(Batuu.StoneDeep, 12.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-            BackdropFill(LocalBackdrop.current, Modifier.matchParentSize())
-            DroidFigure(
-                build, Modifier.padding(vertical = 12.dp).height(300.dp), lit = on,
-                description = "Drawing of ${active?.name ?: "the droid"}. Its parts are buttons; use the actions to turn the dome or play a sound.",
-            ) { z ->
-                when (z) {
-                    DroidZone.DOME_LEFT -> vm.nudgeDome(-1)
-                    DroidZone.DOME_RIGHT -> vm.nudgeDome(1)
-                    DroidZone.BODY -> vm.playRandom(1)
-                    else -> z.ledMask?.let(vm::toggleLed)
-                }
+        DroidStage(
+            build, Modifier.fillMaxWidth().height(324.dp).plate(Batuu.StoneDeep, 12.dp), figure = Modifier.padding(vertical = 12.dp).height(300.dp),
+            description = "Drawing of ${active?.name ?: "the droid"}. Its parts are buttons; use the actions to turn the dome or play a sound.",
+            lit = on,
+        ) { z ->
+            when (z) {
+                DroidZone.DOME_LEFT -> vm.nudgeDome(-1)
+                DroidZone.DOME_RIGHT -> vm.nudgeDome(1)
+                DroidZone.BODY -> vm.playRandom(1)
+                else -> z.ledMask?.let(vm::toggleLed)
             }
         }
         Hint(

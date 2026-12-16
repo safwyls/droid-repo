@@ -1,5 +1,18 @@
 package io.droidremote.ui
 
+import kotlin.math.roundToInt
+import io.droidremote.roster.DroidBuild
+import io.droidremote.art.sceneLayout
+import io.droidremote.art.Framed
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -51,31 +64,93 @@ import kotlinx.coroutines.withContext
 /** The backdrop chosen in Setup, for every large drawing of the droid. */
 val LocalBackdrop = compositionLocalOf { BackdropChoice(Backdrops.NONE) }
 
-/**
- * The photo behind the droid, cropped to fill [modifier] from the bottom (the droid stands on its floor) around
- * the photo's focus, with the edges darkened so the drawing reads against a busy scene. Draws nothing for none.
- */
+/** The picture for [choice], loaded off the main thread; at once in previews, which draw a single frame. */
 @Composable
-fun BackdropFill(choice: BackdropChoice, modifier: Modifier = Modifier, maxEdge: Int = Backdrops.MAX_EDGE) {
-    if (choice.id == Backdrops.NONE) return
+private fun rememberBackdropImage(choice: BackdropChoice, maxEdge: Int): ImageBitmap? {
+    if (choice.id == Backdrops.NONE) return null
     val context = LocalContext.current
-    // previews and screenshot tests draw a single frame, so they load it at once
     val preview = LocalInspectionMode.current
     val image by produceState(if (preview) BackdropStore(context).load(choice.id, maxEdge)?.asImageBitmap() else null, choice, maxEdge) {
         if (!preview) value = withContext(Dispatchers.IO) { BackdropStore(context).load(choice.id, maxEdge)?.asImageBitmap() }
     }
-    val img = image ?: return
+    return image
+}
+
+/** Darkens the top and the edges so the drawn droid reads against a busy photo. */
+@Composable
+private fun Scrim(modifier: Modifier) {
+    Box(
+        modifier.background(
+            Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.42f), 0.45f to Color.Black.copy(alpha = 0.1f), 1f to Color.Black.copy(alpha = 0.3f)),
+        ),
+    )
+    Box(modifier.background(Brush.radialGradient(0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.4f))))
+}
+
+/**
+ * A backdrop photo filling [modifier], cropped from the bottom around its view centre. Used for the picker's
+ * tiles and for a photo of the owner's own, which has no scale to place the droid by. Draws nothing for none.
+ */
+@Composable
+fun BackdropFill(choice: BackdropChoice, modifier: Modifier = Modifier, maxEdge: Int = Backdrops.MAX_EDGE) {
+    val img = rememberBackdropImage(choice, maxEdge) ?: return
     Box(modifier) {
         Image(
             img, null, Modifier.matchParentSize(),
             contentScale = ContentScale.Crop, alignment = BiasAlignment(Backdrops.focusX(choice.id) * 2f - 1f, 1f),
         )
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.42f), 0.45f to Color.Black.copy(alpha = 0.1f), 1f to Color.Black.copy(alpha = 0.3f)),
-            ),
-        )
-        Box(Modifier.matchParentSize().background(Brush.radialGradient(0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.4f))))
+        Scrim(Modifier.matchParentSize())
+    }
+}
+
+/**
+ * The droid with the backdrop chosen in Setup. On one of the bundled photos it stands on the photo's floor at
+ * its real size against the scene, and the view zooms around it ([sceneLayout]); a BB comes out smaller than an
+ * R, as it is. With no backdrop, or a photo of the owner's own, it's drawn at [figure] over the picture.
+ */
+@Composable
+fun DroidStage(
+    build: DroidBuild,
+    modifier: Modifier,
+    figure: Modifier,
+    description: String,
+    lit: Int = 0,
+    share: Float = Backdrops.SCENE_SHARE,
+    onTap: ((DroidZone) -> Unit)? = null,
+) {
+    val choice = LocalBackdrop.current
+    val photo = Backdrops.photo(choice.id)
+    val image = rememberBackdropImage(choice, Backdrops.MAX_EDGE)
+    val art = LocalPartArt.current
+    val k = remember(build, art) { framed(build, art)?.k } ?: Framed.REF_SCALE
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+        if (photo != null && image != null) {
+            val box = constraints
+            val l = remember(photo, image, box.maxWidth, box.maxHeight, share) {
+                sceneLayout(photo, image.width, image.height, box.maxWidth.toFloat(), box.maxHeight.toFloat(), share)
+            }
+            Canvas(Modifier.matchParentSize()) {
+                drawImage(
+                    image, dstOffset = IntOffset(-l.left.roundToInt(), -l.top.roundToInt()),
+                    dstSize = IntSize((image.width * l.zoom).roundToInt(), (image.height * l.zoom).roundToInt()),
+                    filterQuality = FilterQuality.High,
+                )
+            }
+            Scrim(Modifier.matchParentSize())
+            // the drawing's grid: a droid is drawn at k grid units per sheet unit, UNITS_PER_INCH sheet units to the inch
+            val s = l.pxPerInch / (Backdrops.UNITS_PER_INCH * k)
+            val density = LocalDensity.current
+            DroidFigure(
+                build,
+                Modifier.align(Alignment.TopStart)
+                    .offset { IntOffset((l.footX - Framed.GW / 2f * s).roundToInt(), (l.footY - Framed.GROUND * s).roundToInt()) }
+                    .size(with(density) { (Framed.GW * s).toDp() }, with(density) { (Framed.GH * s).toDp() }),
+                lit = lit, description = description, onTap = onTap,
+            )
+        } else {
+            if (image != null) BackdropFill(choice, Modifier.matchParentSize())
+            DroidFigure(build, figure, lit = lit, description = description, onTap = onTap)
+        }
     }
 }
 
