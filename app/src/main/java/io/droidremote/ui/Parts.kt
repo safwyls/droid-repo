@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -370,11 +371,23 @@ fun HoldPlate(label: String, active: Boolean, modifier: Modifier = Modifier, onP
             .focusable()
             .semantics { role = Role.Button }
             .pointerInput(Unit) {
+                // Watch the touch on the way in, before the key's own tap handling or the page's scrolling can
+                // claim it, and claim it here: otherwise the key underneath took the press and the hold never
+                // started, and a finger that drifted a little scrolled the page and ended it early.
                 awaitEachGesture {
-                    awaitFirstDown()
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    down.consume()
                     held = true; onPress()
-                    waitForUpOrCancellation()
-                    held = false; onRelease()
+                    try {
+                        while (true) {
+                            val e = awaitPointerEvent(PointerEventPass.Initial)
+                            e.changes.forEach { it.consume() }
+                            if (e.changes.none { it.pressed }) break
+                        }
+                    } finally {
+                        // also when the key leaves the screen mid-hold, so the motor never keeps running
+                        held = false; onRelease()
+                    }
                 }
             },
     ) {

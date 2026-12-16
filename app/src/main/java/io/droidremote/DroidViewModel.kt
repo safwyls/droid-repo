@@ -26,6 +26,7 @@ import io.droidremote.protocol.Motor
 import io.droidremote.protocol.Parking
 import io.droidremote.protocol.PRESET_ROUTINES
 import io.droidremote.protocol.RoutineParser
+import io.droidremote.protocol.Calibrate
 import io.droidremote.protocol.DriveMix
 import io.droidremote.protocol.SpeedCurve
 import io.droidremote.protocol.Step
@@ -601,20 +602,27 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     enum class CalTarget { DRIVE, DOME }
     private val _calibration = MutableStateFlow<Pair<CalTarget, Int>?>(null)
     val calibration: StateFlow<Pair<CalTarget, Int>?> = _calibration
+    /** What the last calibration did, shown under its keys. */
+    private val _calibrationNote = MutableStateFlow<String?>(null)
+    val calibrationNote: StateFlow<String?> = _calibrationNote
     private var calJob: Job? = null
 
     fun startCalibration(target: CalTarget) {
-        if (link.state.value != LinkState.READY) { log("Connect to a droid first"); return }
-        if (target == CalTarget.DRIVE && isParked()) { log("Unpark the droid to set its drive start power"); return }
+        if (link.state.value != LinkState.READY) { note("Connect to a droid first."); return }
+        if (target == CalTarget.DRIVE && isParked()) { note("Unpark the droid to set its drive start power."); return }
         routineJob?.cancel(); _routineRunning.value = null
         calJob?.cancel()
+        _calibrationNote.value = null
         calJob = viewModelScope.launch {
-            var v = 40
+            var v = Calibrate.FROM
             while (isActive && v <= 255) {
                 _calibration.value = target to v
-                delay(90)
-                v += 3
+                delay(Calibrate.STEP_MS)
+                v += Calibrate.STEP
             }
+            // the motor never turned, even at full power: leave the old value
+            _calibration.value = null
+            note("The ${target.name.lowercase()} motor didn't turn even at full power. Check the droid is on and its batteries.")
         }
     }
 
@@ -623,13 +631,20 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         calJob?.cancel()
         val cal = _calibration.value ?: return
         _calibration.value = null
-        // Back off a little for reaction time (~3 steps), never below 40.
-        val start = (cal.second - 9).coerceIn(40, 255)
+        val what = cal.first.name.lowercase()
+        val start = Calibrate.result(cal.second) ?: run {
+            note("Let go too soon to measure. Hold the key until the $what motor starts to turn, then let go."); return
+        }
         when (cal.first) {
             CalTarget.DRIVE -> updateSettings { it.copy(driveStart = start) }
             CalTarget.DOME -> updateSettings { it.copy(domeStart = start) }
         }
-        log("${cal.first.name.lowercase()} start power set to $start")
+        note("${what.replaceFirstChar { it.uppercase() }} start power set to $start.")
+    }
+
+    private fun note(text: String) {
+        _calibrationNote.value = text
+        log(text)
     }
 
     fun cancelCalibration() {

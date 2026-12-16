@@ -385,6 +385,24 @@ object DriveMix {
     }
 }
 
+/** The start-power measurement: speed climbs while the key is held; letting go when the motor turns sets it. */
+object Calibrate {
+    const val FROM = 40
+    const val STEP = 3
+    const val STEP_MS = 90L
+    /** Steps taken back off the release for reaction time. */
+    const val REACTION_STEPS = 3
+
+    /**
+     * Start power for a release at [speed], or null when the key was let go too soon to have measured
+     * anything: a quick tap would otherwise save a start power so low the motors stall and hum.
+     */
+    fun result(speed: Int): Int? {
+        if (speed < FROM + STEP * (REACTION_STEPS + 3)) return null
+        return (speed - STEP * REACTION_STEPS).coerceIn(FROM, 255)
+    }
+}
+
 object SpeedCurve {
     const val DEADZONE = 0.08f
 

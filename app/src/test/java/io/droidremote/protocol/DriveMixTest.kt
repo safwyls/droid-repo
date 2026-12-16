@@ -48,4 +48,13 @@ class DriveMixTest {
         assertEquals(1f, DriveMix.tank(-0.5f, digital = true) * -1f, 0f)
         assertEquals(0f, DriveMix.tank(0.3f, digital = true), 0f)
     }
+
+    @Test fun calibrationIgnoresATap() {
+        // a quick tap used to save start power 40, where the motors stall and hum
+        assertEquals(null, Calibrate.result(Calibrate.FROM))
+        assertEquals(null, Calibrate.result(Calibrate.FROM + 3 * Calibrate.STEP))
+        // a real hold backs off a little for reaction time
+        assertEquals(111, Calibrate.result(120))
+        assertEquals(246, Calibrate.result(255))
+    }
 }

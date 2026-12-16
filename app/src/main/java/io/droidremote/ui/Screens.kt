@@ -1052,6 +1052,8 @@ private fun SetupTab(vm: DroidViewModel) {
             HoldPlate(if (domeOn) "Dome at ${cal?.second}" else "Hold to calibrate dome", domeOn, Modifier.weight(1f),
                 onPress = { vm.startCalibration(DroidViewModel.CalTarget.DOME) }, onRelease = { vm.finishCalibration() })
         }
+        val calNote by vm.calibrationNote.collectAsState()
+        calNote?.let { Hint(it, Modifier.padding(top = 6.dp)) }
         Gauge("Drive start power", s.driveStart.toFloat(), 0f..220f, "${s.driveStart}") { v ->
             vm.updateSettings { it.copy(driveStart = v.roundToInt()) }
         }
