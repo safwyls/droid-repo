@@ -9,10 +9,10 @@ An Android controller for Galaxy's Edge Droid Depot droids, built on community r
 - **Drive**: two touch sticks (one stick: drive + dome; split: forward/back + steering; or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support. A **Parked** key beside Stop locks the wheels, for a droid on a shelf: it's kept per droid across restarts, the wheel sticks lock, and the app holds back every wheel frame above zero speed, from the sticks, the gamepad, routines and the console, plus the droid's own scripts unless you've seen them stay put. Stops, the dome, sounds and lights still go through.
 
 The built-in reactions run inside the droid, so the app can't filter their motor commands or know in advance which ones roll the wheels, and nobody has published that. So it learns per droid: after a reaction plays unparked, the Routines tab asks whether the wheels moved. The lamp beside each reaction shows the answer (green stays put, red moves, dark not seen yet), and only green ones play while parked. Your own routines need none of this: drive steps are held while parked but dome, sound and light steps run, so **Shelf chatter** (dome, chirps and dome lights) works on a shelf as it is.
-- **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track.
+- **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track. How many tracks a group holds depends on the personality chip, and a track the chip doesn't have plays nothing; groups 9 and 10 are usually empty. Press and hold a silent track to grey it out for that chip.
 - **Build sheet**: pick the droid's line, part shapes, colors and accessories, and the app draws it to match.
 - **Lights**: dome and accessory lights on and off from keys, or handed back to the droid's own animation. A light check finds which lights each dome shows, and where. Above the keys, tap the drawn droid to turn its dome, play a sound or light its jets and blasters.
-- **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops) with presets, plus the droid's built-in park-reaction scripts.
+- **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops). **Run** lists the presets and your own routines; tap Run to play one once. **Edit** picks a routine from a drop-down list, lets you change it, test it as it stands and save it. Presets stay as they ship, so saving one makes your own copy. Run also lists the droid's built-in park-reaction scripts.
 - **Beacons**: the phone broadcasts park location beacons or other-droid beacons, so the droid reacts the way it does in the park.
 - **Console**: send raw hex frames and see notifications (dome limit events, firmware info). This is how to probe unknown commands.
 
@@ -58,9 +58,15 @@ Motor quirk (from pyDroidDepot, seen on a real R2): a zero only stops a motor ru
 
 Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12] [0x80+|dBm|] 01`, droid `03 04 44 [01|0x80 paired] [0x80+aff*2] [personality]`.
 
+## Tests
+
+`./gradlew testDebugUnitTest` runs 212 tests on the JVM. They check every frame byte-for-byte against the reference implementations, the roster, build sheet and part drawings, and the view model against a fake droid that records each frame it's sent (`FakeHardware` swaps in for Bluetooth). Robolectric runs every screen, the claim flow, the GATT link against mocked Bluetooth objects, and the activity's gamepad handling.
+
+`./gradlew koverHtmlReportDebug` writes a coverage report to `app/build/reports/kover/htmlDebug`. CI runs `koverVerifyDebug`, which fails the build below 80% of lines; it's at 90%.
+
 ## How sure each part is
 
-Unit tests check every frame byte-for-byte against the reference implementations, plus the roster, build sheet and tap zones (76 tests). Nothing has been run against a droid yet. These parts are the least certain:
+The tests can't stand in for the droid itself. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
 - **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
@@ -217,7 +223,7 @@ Accessory LEDs (mask 8/16) are in the accessory port and need the jet or blaster
 
 ## Gamepad
 
-Left stick drives (one stick). Right stick X turns the dome. In split mode the left stick's Y is forward/back, the right stick's X steers, and the triggers turn the dome. In tank mode the sticks are wheels and the triggers turn the dome. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume, Start runs the routine, Select stops it.
+Left stick drives (one stick). Right stick X turns the dome. In split mode the left stick's Y is forward/back, the right stick's X steers, and the triggers turn the dome. In tank mode the sticks are wheels and the triggers turn the dome. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume, Start runs the routine open in Edit, saved or not, and Select stops it.
 
 ## Next steps
 

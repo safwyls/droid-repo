@@ -13,8 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.droidremote.ble.DroidLink
-import io.droidremote.ble.DroidRadio
+import io.droidremote.ble.Hardware
+import io.droidremote.ble.Link
+import io.droidremote.ble.Radio
 import io.droidremote.ble.FoundDroid
 import io.droidremote.ble.LinkState
 import io.droidremote.protocol.Beacons
@@ -123,7 +124,9 @@ data class LightCheck(val dome: DomeStyle, val step: Int = 0, val answers: Map<I
 /** Editing the build sheet of a droid that's already claimed. */
 data class BuildEdit(val address: String, val name: String, val build: DroidBuild)
 
-class DroidViewModel(app: Application) : AndroidViewModel(app) {
+class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, Hardware.Bluetooth)
+
     private val prefs = app.getSharedPreferences("droidremote", Context.MODE_PRIVATE)
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
 
@@ -135,8 +138,8 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         _log.update { (it + line).takeLast(400) }
     }
 
-    val radio = DroidRadio(app, ::log)
-    val link = DroidLink(app, viewModelScope, ::log, ::onNotification)
+    val radio: Radio = hardware.radio(app, ::log)
+    val link: Link = hardware.link(app, viewModelScope, ::log, ::onNotification)
     val linkState: StateFlow<LinkState> = link.state
 
     private val _found = MutableStateFlow<List<FoundDroid>>(emptyList())

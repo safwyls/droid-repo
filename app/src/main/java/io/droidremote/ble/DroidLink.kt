@@ -38,9 +38,11 @@ class DroidLink(
     private val scope: CoroutineScope,
     private val log: (String) -> Unit,
     private val onNotification: (DroidNotification) -> Unit,
-) {
+    /** Wall clock for the heartbeat; tests pass virtual time. */
+    private val now: () -> Long = System::currentTimeMillis,
+) : Link {
     private val _state = MutableStateFlow(LinkState.DISCONNECTED)
-    val state: StateFlow<LinkState> = _state
+    override val state: StateFlow<LinkState> = _state
 
     private var gatt: BluetoothGatt? = null
     private var cmdChar: BluetoothGattCharacteristic? = null
@@ -49,20 +51,19 @@ class DroidLink(
     private var pendingDescriptor: CompletableDeferred<Boolean>? = null
     private var heartbeatJob: Job? = null
     @Volatile private var lastWriteAt = 0L
-    var logWrites = false
+    override var logWrites = false
 
-    /** Called once the handshake has completed. */
-    var onReady: (suspend () -> Unit)? = null
-    var chirpOnConnect = true
+    override var onReady: (suspend () -> Unit)? = null
+    override var chirpOnConnect = true
 
-    fun connect(device: BluetoothDevice) {
+    override fun connect(device: BluetoothDevice) {
         disconnect()
         _state.value = LinkState.CONNECTING
         log("Connecting to ${device.address}...")
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
     }
 
-    fun disconnect() {
+    override fun disconnect() {
         heartbeatJob?.cancel()
         gatt?.let {
             it.disconnect()
@@ -76,10 +77,9 @@ class DroidLink(
         _state.value = LinkState.DISCONNECTED
     }
 
-    /** Every frame passes through this first; false holds it back (the view model uses it for parking). */
-    @Volatile var gate: (ByteArray) -> Boolean = { true }
+    @Volatile override var gate: (ByteArray) -> Boolean = { true }
 
-    suspend fun send(frame: ByteArray, quiet: Boolean = false): Boolean = writeMutex.withLock {
+    override suspend fun send(frame: ByteArray, quiet: Boolean): Boolean = writeMutex.withLock {
         if (!gate(frame)) return false
         val g = gatt ?: return false
         val c = cmdChar ?: return false
@@ -101,7 +101,7 @@ class DroidLink(
             }
             if (!started) { delay(15L * (attempt + 1)); return@repeat }
             val ok = withTimeoutOrNull(1000) { done.await() } ?: false
-            lastWriteAt = System.currentTimeMillis()
+            lastWriteAt = now()
             if (logWrites && !quiet) log("→ ${frame.toHex(" ")}")
             return ok
         }
@@ -118,7 +118,7 @@ class DroidLink(
         heartbeatJob = scope.launch {
             while (isActive) {
                 delay(2_000)
-                if (System.currentTimeMillis() - lastWriteAt > 8_000) send(Frames.heartbeat(), quiet = true)
+                if (now() - lastWriteAt > 8_000) send(Frames.heartbeat(), quiet = true)
             }
         }
         onReady?.invoke()

@@ -1,5 +1,7 @@
 package io.droidremote.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -416,7 +418,11 @@ fun HoldPlate(label: String, active: Boolean, modifier: Modifier = Modifier, onP
 /** On/off setting: a latching key that stays down with its lamp lit while on. */
 @Composable
 fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The whole row is the switch, so the label works as a target and a screen reader hears its name with the state.
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = Batuu.Canvas)
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = Batuu.Dust)
@@ -426,7 +432,7 @@ fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (
         Spacer(Modifier.width(8.dp))
         KeyCap(
             { onChange(!checked) },
-            Modifier.widthIn(min = 72.dp).semantics { stateDescription = if (checked) "on" else "off" },
+            Modifier.widthIn(min = 72.dp).clearAndSetSemantics { },
             tone = Tone.Metal, latched = checked, role = Role.Switch,
         ) {
             Text(if (checked) "On" else "Off", style = MaterialTheme.typography.labelLarge, color = if (checked) Batuu.Canvas else Batuu.Dust)

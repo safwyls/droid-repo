@@ -846,7 +846,11 @@ internal fun RoutineEditor(vm: DroidViewModel) {
     Spacer(Modifier.height(4.dp))
     if (parsed.ok) {
         Text(
-            "${parsed.steps.size} steps, about ${"%.1f".format(RoutineParser.duration(parsed.steps) / 1000.0)} s" + if (dirty) ". Not saved." else ". Saved.",
+            "${parsed.steps.size} steps, about ${"%.1f".format(RoutineParser.duration(parsed.steps) / 1000.0)} s" + when {
+                dirty -> ". Not saved."
+                fromPreset -> ". As the preset ships."
+                else -> ". Saved."
+            },
             style = MaterialTheme.typography.bodyMedium, color = if (dirty) Batuu.Ochre else Batuu.Dust,
         )
     } else {
@@ -1173,7 +1177,7 @@ private fun SetupTab(vm: DroidViewModel) {
                 "L1" to "Stop everything",
                 "R1" to "Center dome",
                 "D-pad" to "Volume up and down, next track, alert",
-                "Start, Select" to "Run routine, stop routine",
+                "Start, Select" to "Run the routine open in Edit, stop it",
             ).forEach { (k, v) ->
                 Row(Modifier.padding(vertical = 3.dp)) {
                     Text(k, Modifier.width(110.dp), style = MaterialTheme.typography.labelLarge, color = Batuu.Ochre)

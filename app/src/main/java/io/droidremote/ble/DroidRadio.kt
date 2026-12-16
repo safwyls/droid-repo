@@ -21,15 +21,15 @@ data class FoundDroid(val device: BluetoothDevice, val advert: DroidAdvert?, val
 
 /** Scanning for droids and advertising park beacons from the phone. */
 @SuppressLint("MissingPermission")
-class DroidRadio(context: Context, private val log: (String) -> Unit) {
+class DroidRadio(context: Context, private val log: (String) -> Unit) : Radio {
     private val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
-    val bluetoothOn: Boolean get() = adapter?.isEnabled == true
+    override val bluetoothOn: Boolean get() = adapter?.isEnabled == true
 
     private var scanCallback: ScanCallback? = null
     private var advertiseCallback: AdvertiseCallback? = null
 
-    fun startScan(onFound: (FoundDroid) -> Unit): Boolean {
+    override fun startScan(onFound: (FoundDroid) -> Unit): Boolean {
         val scanner = adapter?.bluetoothLeScanner ?: run { log("Bluetooth is off"); return false }
         stopScan()
         // Filter on Disney's company id; droids advertise the name "DROID" with 0x0183 data.
@@ -56,14 +56,14 @@ class DroidRadio(context: Context, private val log: (String) -> Unit) {
         return true
     }
 
-    fun stopScan() {
+    override fun stopScan() {
         val cb = scanCallback ?: return
         adapter?.bluetoothLeScanner?.stopScan(cb)
         scanCallback = null
     }
 
     /** Droids use random static addresses (Droid-Toolbox connects with BLE_ADDR_RANDOM). */
-    fun device(address: String): BluetoothDevice? = runCatching {
+    override fun device(address: String): BluetoothDevice? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             adapter?.getRemoteLeDevice(address, BluetoothDevice.ADDRESS_TYPE_RANDOM)
         } else {
@@ -71,7 +71,7 @@ class DroidRadio(context: Context, private val log: (String) -> Unit) {
         }
     }.getOrNull()
 
-    fun startBeacon(payload: ByteArray, onResult: (Boolean) -> Unit) {
+    override fun startBeacon(payload: ByteArray, onResult: (Boolean) -> Unit) {
         val advertiser = adapter?.bluetoothLeAdvertiser ?: run {
             log("This phone can't advertise BLE beacons"); onResult(false); return
         }
@@ -95,7 +95,7 @@ class DroidRadio(context: Context, private val log: (String) -> Unit) {
         advertiser.startAdvertising(settings, data, cb)
     }
 
-    fun stopBeacon() {
+    override fun stopBeacon() {
         val cb = advertiseCallback ?: return
         adapter?.bluetoothLeAdvertiser?.stopAdvertising(cb)
         advertiseCallback = null
