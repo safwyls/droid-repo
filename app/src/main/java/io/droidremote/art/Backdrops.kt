@@ -29,7 +29,7 @@ object Backdrops {
 
     /**
      * Sam's photos from Galaxy's Edge, bundled in assets/backdrops. Scales come from the horizon line and objects of
-     * known size (crate, barriers, landing-gear chocks), so a droid drawn at that spot is life-size against the scene.
+     * known size (crate, barriers, landing-gear chocks, stormtroopers), so a droid drawn at that spot is life-size against the scene.
      */
     val PHOTOS = listOf(
         BackdropPhoto("corridor", "Falcon corridor", anchorX = 0.52f, anchorY = 0.93f, perInch = 0.00773f, viewX = 0.50f),
@@ -37,6 +37,8 @@ object Backdrops {
         BackdropPhoto("falcon", "Millennium Falcon", anchorX = 0.58f, anchorY = 0.94f, perInch = 0.00700f, viewX = 0.50f),
         BackdropPhoto("xwing-side", "X-wing, side", anchorX = 0.74f, anchorY = 0.88f, perInch = 0.00822f, viewX = 0.62f),
         BackdropPhoto("xwing-front", "X-wing, front", anchorX = 0.26f, anchorY = 0.86f, perInch = 0.00800f, viewX = 0.40f),
+        // portrait; scaled from the stormtroopers (6 ft, heads just above the horizon, so the camera's about 5 ft up)
+        BackdropPhoto("hangar", "Star Destroyer hangar", anchorX = 0.40f, anchorY = 0.76f, perInch = 0.00470f, viewX = 0.42f),
     )
 
     /**
