@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
 import java.io.InputStream
+import io.droidremote.roster.DroidLine
 
 /**
  * A photo behind the droid, with where a droid would stand in it. [anchorX]/[anchorY] is that spot on the floor
@@ -27,17 +28,26 @@ object Backdrops {
     const val DEFAULT = "corridor"
 
     /**
-     * Sam's photos from Galaxy's Edge, bundled in assets/backdrops: the lower part of each, where the droid stands.
-     * Scales come from the horizon line and objects of known size (crate, barriers, landing-gear chocks), so a
-     * Droid Depot droid drawn at that spot is its real size against the scene.
+     * Sam's photos from Galaxy's Edge, bundled in assets/backdrops. Scales come from the horizon line and objects of
+     * known size (crate, barriers, landing-gear chocks), so a droid drawn at that spot is life-size against the scene.
      */
     val PHOTOS = listOf(
-        BackdropPhoto("corridor", "Falcon corridor", anchorX = 0.52f, anchorY = 0.899f, perInch = 0.01120f, viewX = 0.50f),
-        BackdropPhoto("workshop", "Speeder workshop", anchorX = 0.55f, anchorY = 0.838f, perInch = 0.00816f, viewX = 0.55f),
-        BackdropPhoto("falcon", "Millennium Falcon", anchorX = 0.66f, anchorY = 0.912f, perInch = 0.01029f, viewX = 0.55f),
-        BackdropPhoto("xwing-side", "X-wing, side", anchorX = 0.80f, anchorY = 0.838f, perInch = 0.01111f, viewX = 0.70f),
-        BackdropPhoto("xwing-front", "X-wing, front", anchorX = 0.32f, anchorY = 0.816f, perInch = 0.01053f, viewX = 0.42f),
+        BackdropPhoto("corridor", "Falcon corridor", anchorX = 0.52f, anchorY = 0.93f, perInch = 0.00773f, viewX = 0.50f),
+        BackdropPhoto("workshop", "Speeder workshop", anchorX = 0.55f, anchorY = 0.88f, perInch = 0.00604f, viewX = 0.55f),
+        BackdropPhoto("falcon", "Millennium Falcon", anchorX = 0.58f, anchorY = 0.94f, perInch = 0.00700f, viewX = 0.50f),
+        BackdropPhoto("xwing-side", "X-wing, side", anchorX = 0.74f, anchorY = 0.88f, perInch = 0.00822f, viewX = 0.62f),
+        BackdropPhoto("xwing-front", "X-wing, front", anchorX = 0.26f, anchorY = 0.86f, perInch = 0.00800f, viewX = 0.40f),
     )
+
+    /**
+     * How tall a real droid of each line is (starwars.com databank and dimensions.com): an astromech like R2-D2
+     * 1.09 m, Chopper 1.04 m, BB-8 67 cm. The droid in the scene is drawn at that height, not the Droid Depot toy's.
+     */
+    fun realInches(line: DroidLine): Float = when (line) {
+        DroidLine.R, DroidLine.ALT -> 42.9f
+        DroidLine.C -> 40.9f
+        DroidLine.BB -> 26.5f
+    }
 
     fun photo(id: String) = PHOTOS.firstOrNull { it.id == id }
     fun focusX(id: String) = photo(id)?.viewX ?: 0.5f
@@ -46,13 +56,11 @@ object Backdrops {
     /** The largest edge an owner's photo is kept at: plenty for a phone screen, small on disk. */
     const val MAX_EDGE = 2048
 
-    /** Part drawings are this many sheet units to the inch (an R unit is 913 units for about 12.3 in). */
-    const val UNITS_PER_INCH = 74f
-    /** An R unit's height: the view zooms so one would fill a share of it. A BB comes out smaller, as it is. */
-    const val REF_INCHES = 12.34f
+    /** An R unit's real height: the view zooms so one would fill a share of it, if the photo allows. */
+    const val REF_INCHES = 42.9f
     /** The Lights tab shows the scene; the build sheet zooms in so the parts are clear. */
-    const val SCENE_SHARE = 0.25f
-    const val BUILD_SHARE = 0.45f
+    const val SCENE_SHARE = 0.30f
+    const val BUILD_SHARE = 0.50f
     /** Screen pixels per photo pixel at most, so a small photo isn't blown up into mush (the droid gets smaller instead). */
     const val MAX_ZOOM = 3f
     /** Room under the droid's feet, as a share of the view. */

@@ -105,8 +105,8 @@ fun BackdropFill(choice: BackdropChoice, modifier: Modifier = Modifier, maxEdge:
 
 /**
  * The droid with the backdrop chosen in Setup. On one of the bundled photos it stands on the photo's floor at
- * its real size against the scene, and the view zooms around it ([sceneLayout]); a BB comes out smaller than an
- * R, as it is. With no backdrop, or a photo of the owner's own, it's drawn at [figure] over the picture.
+ * the size of a real droid of its line (R2-D2's 1.09 m for an astromech, BB-8's 67 cm), and the view zooms around
+ * it ([sceneLayout]). With no backdrop, or a photo of the owner's own, it's drawn at [figure] over the picture.
  */
 @Composable
 fun DroidStage(
@@ -122,7 +122,10 @@ fun DroidStage(
     val photo = Backdrops.photo(choice.id)
     val image = rememberBackdropImage(choice, Backdrops.MAX_EDGE)
     val art = LocalPartArt.current
-    val k = remember(build, art) { framed(build, art)?.k } ?: Framed.REF_SCALE
+    val frame = remember(build, art) { framed(build, art) }
+    val k = frame?.k ?: Framed.REF_SCALE
+    // sheet units from the ground to the top of the drawing, which stands for the real droid's height
+    val tallUnits = frame?.scene?.bounds?.let { -it.top }?.takeIf { it > 0f } ?: 913f
     BoxWithConstraints(modifier.clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
         if (photo != null && image != null) {
             val box = constraints
@@ -137,8 +140,8 @@ fun DroidStage(
                 )
             }
             Scrim(Modifier.matchParentSize())
-            // the drawing's grid: a droid is drawn at k grid units per sheet unit, UNITS_PER_INCH sheet units to the inch
-            val s = l.pxPerInch / (Backdrops.UNITS_PER_INCH * k)
+            // screen pixels per grid unit, so the drawing is as tall as the real droid at that spot in the photo
+            val s = l.pxPerInch * Backdrops.realInches(build.line) / (tallUnits * k)
             val density = LocalDensity.current
             DroidFigure(
                 build,
