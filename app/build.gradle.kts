@@ -13,8 +13,8 @@ android {
         applicationId = "io.droidremote"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.7.0-poc"
+        versionCode = 11
+        versionName = "0.8.0-poc"
     }
 
     // Release signing comes from the environment (CI decodes the KEYSTORE_BASE64 secret to a file).
