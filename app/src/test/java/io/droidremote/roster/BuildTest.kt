@@ -123,4 +123,16 @@ class BuildTest {
         assertEquals(3, RTool.entries.count { it.left })
         RTool.entries.groupBy { it.left }.values.forEach { side -> assertEquals(setOf(0, 1, 2), side.map { it.slot }.toSet()) }
     }
+
+    @Test fun jetsAndBlastersShareThePort() {
+        val jets = DroidBuild().toggle(Accessory.DETAIL).toggle(Accessory.JETS)
+        val blasters = jets.toggle(Accessory.BLASTERS)
+        assertEquals(setOf(Accessory.DETAIL, Accessory.BLASTERS), blasters.accessories)
+        assertEquals(setOf(Accessory.DETAIL), blasters.toggle(Accessory.BLASTERS).accessories)
+        // anything else leaves the port alone
+        assertEquals(setOf(Accessory.DETAIL, Accessory.BLASTERS, Accessory.TOW_CABLE), blasters.toggle(Accessory.TOW_CABLE).accessories)
+        // a saved build with both keeps the jets
+        val both = BuildCodec.encode(DroidBuild()).put("accessories", org.json.JSONArray(listOf("JETS", "BLASTERS")))
+        assertEquals(setOf(Accessory.JETS), BuildCodec.decode(both)!!.accessories)
+    }
 }

@@ -56,7 +56,6 @@ enum class Accessory(val label: String, val lights: Boolean = false, val astrome
     ANTENNA("C dome antenna"),
     EXTENDER("Body extender"),
     TOW_CABLE("Tow cable and crate"),
-    DRUMS("Drum kit"),
 }
 
 /** R-series utility tools. They sit on the body's tall front panels, three a side; [slot] counts in from the edge. */
@@ -130,7 +129,12 @@ data class DroidBuild(
     )
 
     fun toggle(t: RTool) = copy(tools = if (t in tools) tools - t else tools + t)
-    fun toggle(a: Accessory) = copy(accessories = if (a in accessories) accessories - a else accessories + a)
+    /** Jets and blasters share the accessory port, so fitting one takes the other off. */
+    fun toggle(a: Accessory) = copy(accessories = when {
+        a in accessories -> accessories - a
+        a in PORT -> accessories - PORT + a
+        else -> accessories + a
+    })
     fun withAccent(a: Accessory, color: String) = copy(accents = accents + (a to color))
 
     companion object {
@@ -143,6 +147,9 @@ data class DroidBuild(
                 centerStyle = CenterStyle.NONE,
             )
         }
+
+        /** Attachments that plug into the accessory port: one at a time. */
+        val PORT = setOf(Accessory.JETS, Accessory.BLASTERS)
 
         fun forPersonality(p: Int) = defaultFor(DroidLine.fromPersonality(p) ?: DroidLine.R)
     }
@@ -276,6 +283,8 @@ object BuildCodec {
             center = paint(o.optJSONObject("center"), d.center),
             accessories = o.optJSONArray("accessories")?.let { arr ->
                 (0 until arr.length()).mapNotNull { i -> Accessory.entries.firstOrNull { it.name == arr.optString(i) } }.toSet()
+                    // older builds could have both in the port; keep the jets
+                    .let { s -> if (s.containsAll(DroidBuild.PORT)) s - Accessory.BLASTERS else s }
             } ?: emptySet(),
             accents = accents,
             tools = o.optJSONArray("tools")?.let { arr ->

@@ -68,11 +68,11 @@ class AssemblyTest {
         val plain = scene(DroidBuild())
         assertNull(plain.accLeft)
         assertTrue(plain.glows.isEmpty())
-        val kit = scene(DroidBuild().toggle(Accessory.JETS).toggle(Accessory.BLASTERS).toggle(Accessory.TOW_CABLE))
+        val kit = scene(DroidBuild().toggle(Accessory.JETS).toggle(Accessory.TOW_CABLE))
         val left = kit.accLeft!!; val right = kit.accRight!!
         assertEquals(-left.left, right.right, 0.5f)
         assertTrue(left.right <= kit.body.left)
-        assertEquals(4, kit.glows.size)
+        assertEquals(2, kit.glows.size)
         assertTrue(kit.pieces.any { it.key == ArtKey.TOW })
         // the crate sits on the ground
         val tow = kit.pieces.first { it.key == ArtKey.TOW }
@@ -95,17 +95,25 @@ class AssemblyTest {
         assertEquals(2, s.pieces.count { it.key == ArtKey.ARM_LEFT || it.key == ArtKey.ARM_RIGHT })
     }
 
+    @Test fun extenderCoversTheSkirt() {
+        val s = scene(DroidBuild().toggle(Accessory.EXTENDER))
+        val ext = s.pieces.indexOfFirst { it.key == ArtKey.EXTENDER }
+        val body = s.pieces.indexOfFirst { it.key == ArtKey.BODY_R }
+        assertTrue("drawn over the body", ext > body)
+        val skirtTop = marks["r-body"]!!.mount("extender").top + s.pieces[body].dy
+        assertEquals(skirtTop, s.pieces[ext].place(marks["extender"]!!.mount("body")).top, 0.5f)
+    }
+
     @Test fun bbHasNoScene() {
         assertNull(Assembly.build(DroidBuild.defaultFor(DroidLine.BB), ::find) { it.second })
     }
 
     @Test fun framingKeepsTheDroidOnTheGrid() {
-        for (b in listOf(DroidBuild(), DroidBuild().toggle(Accessory.TOW_CABLE).toggle(Accessory.DRUMS).copy(tools = RTool.entries.toSet()))) {
-            val f = Framed.of(scene(b), Accessory.DRUMS in b.accessories)
+        for (b in listOf(DroidBuild(), DroidBuild().toggle(Accessory.TOW_CABLE).copy(tools = RTool.entries.toSet()))) {
+            val f = Framed.of(scene(b))
             val all = f.grid(f.scene.bounds)
             assertTrue(all.left >= 1.9f && all.right <= 98.1f && all.top >= 1.9f)
             assertEquals(Framed.GROUND, all.bottom, 0.6f)
-            f.drums?.let { assertTrue(it.left >= 1.9f) }
         }
     }
 }

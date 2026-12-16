@@ -18,7 +18,7 @@ class HitZoneTest {
     private val marks: Map<String, ArtMarks> = File("src/main/assets/part-art").listFiles { f -> f.name.endsWith(".svg") }!!
         .associate { it.nameWithoutExtension.lowercase() to ArtMarks.parse(it.readText())!! }
     private fun frame(b: DroidBuild): Framed<ArtMarks> =
-        Framed.of(Assembly.build(b, { k: ArtKey, id: String? -> id?.let { marks[it] } ?: k.names.firstNotNullOfOrNull { marks[it.lowercase()] } }) { it }!!, false)
+        Framed.of(Assembly.build(b, { k: ArtKey, id: String? -> id?.let { marks[it] } ?: k.names.firstNotNullOfOrNull { marks[it.lowercase()] } }) { it }!!)
 
     private val r = DroidBuild()
 

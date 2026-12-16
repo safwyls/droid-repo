@@ -52,16 +52,15 @@ import io.droidremote.roster.RTool
 import io.droidremote.roster.Swatch
 
 private val ACCESSORY_HINT = mapOf(
-    Accessory.JETS to "Light up from the accessory port",
-    Accessory.BLASTERS to "Light up from the accessory port",
+    Accessory.JETS to "Light up from the accessory port. Swaps out the blasters.",
+    Accessory.BLASTERS to "Light up from the accessory port. Swaps out the jets.",
     Accessory.PANELS to "Stick-on panels on the body",
     Accessory.TOW_CABLE to "Hooks on the back, with a crate",
     Accessory.DETAIL to "The two pills across the top of an R body",
     Accessory.STRIPS to "Stripes along the body",
     Accessory.ARMS to "Jointed arms out of the dome",
     Accessory.ANTENNA to "Chopper's antenna, on top of the dome",
-    Accessory.EXTENDER to "Makes the body taller. Pair it with R side legs.",
-    Accessory.DRUMS to null,
+    Accessory.EXTENDER to "Goes on over the bottom of the body. Pair it with R side legs.",
 )
 
 /**

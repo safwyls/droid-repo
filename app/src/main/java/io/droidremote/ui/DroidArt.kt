@@ -82,7 +82,7 @@ val LocalPartArt = staticCompositionLocalOf<PartArt?> { null }
 fun framed(b: DroidBuild, art: PartArt?): Framed<ArtPiece>? {
     if (art == null) return null
     val scene = Assembly.build(b, { key, id -> art.get(key, id) }, { it.marks }) ?: return null
-    return Framed.of(scene, Accessory.DRUMS in b.accessories)
+    return Framed.of(scene)
 }
 
 /** Which zone a point on the 100 x 110 grid lands in, given what's fitted. */
@@ -169,7 +169,7 @@ fun PartThumb(build: DroidBuild, slot: Slot, modifier: Modifier = Modifier) {
         if (pieces.isEmpty()) return@Canvas
         val region = pieces.map { it.rect(it.item.marks) }.reduce { a, r -> Rect(minOf(a.left, r.left), minOf(a.top, r.top), maxOf(a.right, r.right), maxOf(a.bottom, r.bottom)) }
         val k = minOf(size.width / region.width, size.height / region.height)
-        val f = Framed(scene, k, (size.width - region.width * k) / 2f - region.left * k, (size.height - region.height * k) / 2f - region.top * k, null)
+        val f = Framed(scene, k, (size.width - region.width * k) / 2f - region.left * k, (size.height - region.height * k) / 2f - region.top * k)
         clipRect { pieces.forEach { renderPiece(it, f) } }
     }
 }
@@ -183,7 +183,6 @@ private fun DrawScope.astromech(f: Framed<ArtPiece>, lit: Int) {
         val l = feet.minOf { it.left }; val r = feet.maxOf { it.right }
         drawOval(Color.Black.copy(alpha = 0.35f), Offset(l - 2f, f.ground - 2.5f), Size(r - l + 4f, 5f))
     }
-    f.drums?.let { drums(it) }
     f.scene.pieces.forEach { renderPiece(it, f) }
     f.scene.glows.forEach { g ->
         if (lit and g.led == 0) return@forEach
@@ -203,20 +202,6 @@ private fun DrawScope.renderPiece(p: Placed<ArtPiece>, f: Framed<*>) {
             p.item.svg.renderToCanvas(this, RenderOptions.create().css(p.css).viewPort(vp.left, vp.top, vp.width, vp.height))
         }
     }
-}
-
-/** The drum kit nobody's drawn yet: a red drum standing in [r]. */
-private fun DrawScope.drums(r: Rect) {
-    // drawn in its own box (x 1.5 to 12.5, y 87.2 to 102), scaled to stand on the ground
-    val s = r.height / 14.8f
-    withTransform({ translate(r.left - 1.5f * s, r.bottom - 102f * s); scale(s, s, Offset.Zero) }) { drumKit() }
-}
-
-private fun DrawScope.drumKit() {
-    part(rrect(1.5f, 89f, 12.5f, 102f, 1.2f), "red", 89f, 102f)
-    drawOval(Color(0xFFEDE6D8), Offset(1.5f, 87.2f), Size(11f, 3.6f))
-    drawOval(Outline.copy(alpha = 0.7f), Offset(1.5f, 87.2f), Size(11f, 3.6f), style = Stroke(0.7f))
-    drawLine(Color(0xFFD7CFC0), Offset(2f, 95.5f), Offset(12f, 95.5f), 0.8f)
 }
 
 /** Moulded plastic: lit from the top left, outlined in soot. Clear parts show through, metallic ones get a sheen. */

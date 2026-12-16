@@ -118,13 +118,13 @@ Control is the same for every line, because the line can't be read from the droi
 The droids are drawn with Sam's part drawings, one SVG per part shape, in `app/src/main/assets/part-art`. They're all drawn to one scale, and the app works out each droid's size and joints from the parts themselves:
 
 - the side legs stand on the ground, and the body hangs from them by its shoulder bumps;
-- the center leg or wheel stands on the ground under the body's middle, and the body extender hangs under the skirt;
+- the center leg or wheel stands on the ground under the body's middle, and the body extender goes on over the skirt;
 - the dome sits on the body's dome ring; Chopper's arms and antenna plug into the dome's top;
-- jets and blasters clip to the outside of the legs (with both, the blaster clips outside the jet), and glow when their accessory light is on;
+- jets or blasters clip to the outside of the legs and glow when their accessory light is on. They share the accessory port, so fitting one takes the other off;
 - R-series tools stand in the tall front panels of an R body, three a side: articulated arm, computer terminal arm and power charge arm on the left; utility saw, grasping arm and data probe on the right;
 - the tow cable hooks onto the body's right side, with its crate on the ground.
 
-A droid that fits is drawn at the same scale as any other, so droids compare by size; a wide one (tow crate, articulated arm, drum kit) is shrunk to fit. The drum kit is still a placeholder drawing.
+A droid that fits is drawn at the same scale as any other, so droids compare by size; a wide one (tow crate, articulated arm) is shrunk to fit.
 
 ### Your own drawings
 
@@ -139,7 +139,7 @@ The easiest start is to edit the bundled files. In each SVG:
 
 | Part | Mounts |
 |---|---|
-| Body | `mount-dome` (top of the dome ring), `mount-legs` (the shoulder bumps), `mount-extender` (bottom of the skirt), `mount-tow`, and on the R body `mount-tools-left` and `mount-tools-right` (the front panels) |
+| Body | `mount-dome` (top of the dome ring), `mount-legs` (the shoulder bumps), `mount-extender` (top of the skirt), `mount-tow`, and on the R body `mount-tools-left` and `mount-tools-right` (the front panels) |
 | Dome | `mount-body` (its seat), `mount-arm-left`, `mount-arm-right`, `mount-antenna` |
 | Side leg | `mount-body` (the shoulder tab), `mount-acc` (where jets and blasters clip), `mount-ground` |
 | Center leg or wheel | `mount-ground` |

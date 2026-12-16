@@ -38,12 +38,12 @@ data class Scene<T>(
  * Puts a droid together from its part drawings, by lining up each part's mount rects:
  *  - side legs stand on the ground (their `ground`); the body hangs from them, its `legs` band (the shoulder
  *    bumps) centred on each leg's `body` tab, and the leg's tab against the bump's outer edge.
- *  - the center piece stands on the ground under the body's middle; the extender hangs under the skirt
- *    (the body's `extender`).
+ *  - the center piece stands on the ground under the body's middle; the extender goes on over the skirt,
+ *    its top at the body's `extender` line (the bottom of the body box).
  *  - the dome sits centred on the body's `dome` line by its own `body` edge; arms and antenna plug into the
  *    dome's `arm-left`, `arm-right` and `antenna` sockets by their `dome` mount.
- *  - jets and blasters (drawn for the left leg, mirrored for the right) clip to the leg's outer `acc` mount
- *    by their `leg` tab; with both on, the blaster clips outside the jet.
+ *  - jets or blasters (drawn for the left leg, mirrored for the right) clip to the leg's outer `acc` mount
+ *    by their `leg` tab.
  *  - tools stand in the R body's front panels (`tools-left`, `tools-right`) by their `body` plug.
  *  - the tow cable hooks to the body's `tow` point by its `body` end, its crate on the ground.
  * Returns null if a part the droid needs has no drawing.
@@ -80,12 +80,12 @@ object Assembly {
                 out += Placed(c, ck, Slot.LEGS, ArtPaint.css(b.center.main, b.center.trim, cm), -g.cx, -g.bottom)
             }
         }
-        if (Accessory.EXTENDER in b.accessories) find(ArtKey.EXTENDER, null)?.let { e ->
-            val em = marks(e).mount("body"); val skirt = bm.mount("extender")
-            out += Placed(e, ArtKey.EXTENDER, null, "", skirt.cx + bdx - em.cx, skirt.bottom + bdy - em.top)
-        }
         val bodyPlaced = Placed(body, bodyKey, Slot.BODY, bodyCss, bdx, bdy)
         out += bodyPlaced
+        if (Accessory.EXTENDER in b.accessories) find(ArtKey.EXTENDER, null)?.let { e ->
+            val em = marks(e).mount("body"); val skirt = bm.mount("extender")
+            out += Placed(e, ArtKey.EXTENDER, null, "", skirt.cx + bdx - em.cx, skirt.top + bdy - em.top)
+        }
         if (Accessory.TOW_CABLE in b.accessories) find(ArtKey.TOW, null)?.let { t ->
             val tm = marks(t)
             out += Placed(t, ArtKey.TOW, null, "", bm.mount("tow").right + bdx - tm.mount("body").left, -tm.mount("ground").bottom)
@@ -104,10 +104,10 @@ object Assembly {
             out += Placed(piece, key, null, "", x - plug.cx, panel.bottom + bdy - plug.bottom)
         }
 
-        // jets and blasters on the legs' outer side
+        // jets or blasters on the legs' outer side
         var accLeft: Rect? = null
         val acc = lm.mount("acc")
-        var clipX = acc.left + ldx
+        val clipX = acc.left + ldx
         val clipY = acc.cy + ldy
         for ((keyL, jet) in listOf(ArtKey.JET to true, ArtKey.BLASTER to false)) {
             if ((if (jet) Accessory.JETS else Accessory.BLASTERS) !in b.accessories) continue
@@ -118,12 +118,11 @@ object Assembly {
             // the right one is the left one mirrored, so the pair matches
             out += p.copy(mirror = true)
             val r = p.rect(am)
-            accLeft = accLeft?.let { Rect(minOf(it.left, r.left), minOf(it.top, r.top), maxOf(it.right, r.right), maxOf(it.bottom, r.bottom)) } ?: r
+            accLeft = r
             val g = p.place(am.mount("glow"))
             val radius = maxOf(g.width, g.height, 20f) * 1.6f
             glows += Glow(Offset(g.cx, g.cy), radius, RUnitLed.ACCESSORY_LEFT, jet)
             glows += Glow(Offset(-g.cx, g.cy), radius, RUnitLed.ACCESSORY_RIGHT, jet)
-            clipX = r.left
         }
 
         // the dome on its ring, then what plugs into it
@@ -168,9 +167,9 @@ object Assembly {
 /**
  * A scene fitted onto the 100 x 110 drawing grid: one scale for the whole droid, standing on the ground line.
  * A droid that fits is drawn at [REF_SCALE], so droids compare by size; a wide one (tow crate, articulated
- * arm, drum kit) is shrunk to fit. [drums] is where the drum kit stands, when fitted.
+ * arm) is shrunk to fit.
  */
-class Framed<T>(val scene: Scene<T>, val k: Float, val x0: Float, val ground: Float, val drums: Rect?) {
+class Framed<T>(val scene: Scene<T>, val k: Float, val x0: Float, val ground: Float) {
     fun x(sx: Float) = x0 + sx * k
     fun y(sy: Float) = ground + sy * k
     fun grid(r: Rect) = Rect(x(r.left), y(r.top), x(r.right), y(r.bottom))
@@ -186,18 +185,11 @@ class Framed<T>(val scene: Scene<T>, val k: Float, val x0: Float, val ground: Fl
         const val GROUND = 104f
         const val REF_SCALE = 0.105f
         private const val MARGIN = 2f
-        // the drum kit, in scene units, beside the droid's left foot
-        private const val DRUM_W = 130f
-        private const val DRUM_H = 150f
-        private const val DRUM_GAP = 30f
 
-        fun <T> of(scene: Scene<T>, drums: Boolean): Framed<T> {
-            val drumRect = if (drums) Rect(scene.bounds.left - DRUM_GAP - DRUM_W, -DRUM_H, scene.bounds.left - DRUM_GAP, 0f) else null
-            val b = drumRect?.let { Rect(it.left, minOf(it.top, scene.bounds.top), scene.bounds.right, scene.bounds.bottom) } ?: scene.bounds
+        fun <T> of(scene: Scene<T>): Framed<T> {
+            val b = scene.bounds
             val k = minOf(REF_SCALE, (GW - 2 * MARGIN) / b.width, (GROUND - MARGIN) / maxOf(1f, -b.top))
-            val x0 = GW / 2f - (b.left + b.right) / 2f * k
-            val f = Framed(scene, k, x0, GROUND, null)
-            return Framed(scene, k, x0, GROUND, drumRect?.let(f::grid))
+            return Framed(scene, k, GW / 2f - (b.left + b.right) / 2f * k, GROUND)
         }
     }
 }

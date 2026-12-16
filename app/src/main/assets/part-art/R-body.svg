@@ -136,7 +136,7 @@
   </g>
   <rect id="mount-dome" x="239.20" y="362.00" width="389.30" height="1.00" fill="none" />
   <rect id="mount-legs" x="230.60" y="384.20" width="405.00" height="144.00" fill="none" />
-  <rect id="mount-extender" x="301.90" y="841.90" width="263.90" height="1.00" fill="none" />
+  <rect id="mount-extender" x="301.90" y="789.20" width="263.90" height="1.00" fill="none" />
   <rect id="mount-tools-left" x="266.30" y="401.30" width="31.40" height="263.80" fill="none" />
   <rect id="mount-tools-right" x="570.00" y="401.30" width="31.40" height="263.80" fill="none" />
   <rect id="mount-tow" x="628.50" y="700.00" width="1.00" height="1.00" fill="none" />
