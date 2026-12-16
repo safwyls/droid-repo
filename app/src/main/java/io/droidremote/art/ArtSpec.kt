@@ -60,7 +60,16 @@ enum class ArtKey(val names: List<String>, val label: String) {
     TOOL_POWER_CHARGE(listOf("tool-power-charge"), "Power charge arm"),
     TOOL_DATA_PROBE(listOf("tool-data-probe"), "Data probe"),
     TOOL_GRASPING_ARM(listOf("tool-grasping-arm"), "Grasping arm"),
-    TOOL_UTILITY_SAW(listOf("tool-utility-saw"), "Utility saw");
+    TOOL_UTILITY_SAW(listOf("tool-utility-saw"), "Utility saw"),
+
+    BB_HEAD_ROUND(listOf("BB-round-head"), "BB head, round"),
+    BB_HEAD_FLAT(listOf("BB-flat-head"), "BB head, flat"),
+    BB_HEAD_TALL(listOf("BB-tall-head"), "BB head, tall"),
+    BB_BODY_RINGS(listOf("BB-rings-body"), "BB body, rings"),
+    BB_BODY_HUB(listOf("BB-hub-body"), "BB body, hub"),
+    BB_BODY_WEDGE(listOf("BB-wedge-body"), "BB body, wedge"),
+    BB_BODY_PLAIN(listOf("BB-plain-body"), "BB body, plain"),
+    BB_BODY_CUTAWAY(listOf("BB-cutaway-body"), "BB body, cutaway");
 
     val fileName: String get() = names.first() + ".svg"
 
@@ -72,8 +81,13 @@ enum class ArtKey(val names: List<String>, val label: String) {
             DomeStyle.R2 -> DOME_R2; DomeStyle.R3 -> DOME_R3; DomeStyle.R4 -> DOME_R4; DomeStyle.R5 -> DOME_R5
             DomeStyle.R6 -> DOME_R6; DomeStyle.R0 -> DOME_R0; DomeStyle.C_FLAT -> DOME_C_FLAT
             DomeStyle.C_ROUND -> DOME_C_ROUND; DomeStyle.ALT -> DOME_ALT
+            DomeStyle.BB_ROUND -> BB_HEAD_ROUND; DomeStyle.BB_FLAT -> BB_HEAD_FLAT; DomeStyle.BB_TALL -> BB_HEAD_TALL
         }
-        fun body(s: BodyStyle) = when (s) { BodyStyle.R -> BODY_R; BodyStyle.C -> BODY_C; BodyStyle.ALT -> BODY_ALT }
+        fun body(s: BodyStyle) = when (s) {
+            BodyStyle.R -> BODY_R; BodyStyle.C -> BODY_C; BodyStyle.ALT -> BODY_ALT
+            BodyStyle.BB_RINGS -> BB_BODY_RINGS; BodyStyle.BB_HUB -> BB_BODY_HUB; BodyStyle.BB_WEDGE -> BB_BODY_WEDGE
+            BodyStyle.BB_PLAIN -> BB_BODY_PLAIN; BodyStyle.BB_CUTAWAY -> BB_BODY_CUTAWAY
+        }
         fun leg(s: LegStyle) = when (s) { LegStyle.R -> LEG_R; LegStyle.C -> LEG_C; LegStyle.ALT -> LEG_ALT }
         fun center(s: CenterStyle) = when (s) { CenterStyle.LEG -> CENTER_LEG; CenterStyle.WHEEL -> CENTER_WHEEL; CenterStyle.NONE -> null }
         fun tool(t: RTool) = when (t) {
@@ -94,6 +108,7 @@ data class ArtMarks(val viewBox: Rect, val mounts: Map<String, Rect>, val main: 
     fun mount(name: String): Rect = mounts[name] ?: viewBox.let { v ->
         when (name) {
             "ground", "body" -> Rect(v.left, v.bottom, v.right, v.bottom)
+            "head" -> Rect(v.center.x, v.top, v.center.x, v.top)
             "dome" -> Rect(v.left, v.top, v.right, v.top)
             "acc" -> Rect(v.left, v.top, v.left, v.bottom)
             "leg" -> Rect(v.right, v.top, v.right, v.bottom)

@@ -45,9 +45,12 @@ class BuildTest {
             listOf(p.paint.main, p.paint.trim, p.centerPaint.main, p.centerPaint.trim).forEach { assertTrue("${p.id} $it", PartColors.known(it)) }
         }
         Accessory.entries.forEach { a -> a.colors.forEach { assertTrue("$a $it", PartColors.known(it)) } }
-        assertEquals(23, PartsCatalog.of(Slot.DOME).size)
-        assertEquals(7, PartsCatalog.of(Slot.BODY).size)
-        assertEquals(7, PartsCatalog.of(Slot.LEGS).size)
+        assertEquals(23, PartsCatalog.of(Slot.DOME, DroidLine.R).size)
+        assertEquals(7, PartsCatalog.of(Slot.BODY, DroidLine.R).size)
+        assertEquals(7, PartsCatalog.of(Slot.LEGS, DroidLine.R).size)
+        assertEquals(10, PartsCatalog.of(Slot.DOME, DroidLine.BB).size)
+        assertEquals(9, PartsCatalog.of(Slot.BODY, DroidLine.BB).size)
+        assertEquals(0, PartsCatalog.of(Slot.LEGS, DroidLine.BB).size)
     }
 
     @Test fun fittingAPartReplacesOnlyItsSlot() {
@@ -134,5 +137,20 @@ class BuildTest {
         // a saved build with both keeps the jets
         val both = BuildCodec.encode(DroidBuild()).put("accessories", org.json.JSONArray(listOf("JETS", "BLASTERS")))
         assertEquals(setOf(Accessory.JETS), BuildCodec.decode(both)!!.accessories)
+    }
+
+    @Test fun bbUnitsTakeBbPartsOnly() {
+        val bb = DroidBuild.defaultFor(DroidLine.BB)
+        assertTrue(bb.domeStyle.bb && bb.bodyStyle.bb)
+        assertTrue(PartsCatalog.of(Slot.DOME, DroidLine.BB).all { it.bb })
+        assertTrue(PartsCatalog.of(Slot.BODY, DroidLine.R).none { it.bb })
+        // a BB sheet saved before BB shapes existed comes back as the stock BB unit
+        val old = BuildCodec.encode(bb).put("domeStyle", "R2").put("bodyStyle", "R").put("dome", org.json.JSONObject("{\"main\":\"white\",\"trim\":\"orange\"}"))
+        val back = BuildCodec.decode(old)!!
+        assertEquals(bb.domeStyle, back.domeStyle); assertEquals(bb.dome, back.dome); assertEquals(bb.bodyStyle, back.bodyStyle)
+        // and an astromech can't keep a BB part
+        assertFalse(BuildCodec.decode(BuildCodec.encode(DroidBuild()).put("domeStyle", "BB_ROUND"))!!.domeStyle.bb)
+        // every BB part has its own colours, so no two look alike to the catalog
+        PartsCatalog.ALL.filter { it.bb }.groupBy { Triple(it.slot, it.dome to it.body, it.paint) }.values.forEach { assertEquals(1, it.size) }
     }
 }

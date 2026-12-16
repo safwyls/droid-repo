@@ -49,11 +49,31 @@ data class Scene<T>(
  * Returns null if a part the droid needs has no drawing.
  */
 object Assembly {
+    /** A BB unit: the sphere on the ground, the head seated on top by its `body` edge at the sphere's `head`. */
+    private fun <T : Any> bb(b: DroidBuild, find: (ArtKey, String?) -> T?, marks: (T) -> ArtMarks): Scene<T>? {
+        val (headKey, headId) = artFor(b, Slot.DOME)
+        val (bodyKey, bodyId) = artFor(b, Slot.BODY)
+        val head = find(headKey, headId) ?: return null
+        val body = find(bodyKey, bodyId) ?: return null
+        val hm = marks(head); val bm = marks(body)
+        val g = bm.mount("ground")
+        val bodyPlaced = Placed(body, bodyKey, Slot.BODY, ArtPaint.css(b.body.main, b.body.trim, bm), -g.cx, -g.bottom)
+        val top = bodyPlaced.place(bm.mount("head")); val seat = hm.mount("body")
+        val headPlaced = Placed(head, headKey, Slot.DOME, ArtPaint.css(b.dome.main, b.dome.trim, hm), top.cx - seat.cx, top.cy - seat.bottom)
+        val pieces = listOf(bodyPlaced, headPlaced)
+        val rects = pieces.map { it.rect(marks(it.item)) }
+        return Scene(
+            pieces = pieces,
+            bounds = rects.reduce { a, r -> Rect(minOf(a.left, r.left), minOf(a.top, r.top), maxOf(a.right, r.right), maxOf(a.bottom, r.bottom)) },
+            dome = headPlaced.rect(hm), body = bodyPlaced.rect(bm), accLeft = null, accRight = null, glows = emptyList(),
+        )
+    }
+
     private val Rect.cx get() = (left + right) / 2f
     private val Rect.cy get() = (top + bottom) / 2f
 
     fun <T : Any> build(b: DroidBuild, find: (ArtKey, String?) -> T?, marks: (T) -> ArtMarks): Scene<T>? {
-        if (!b.line.astromech) return null
+        if (!b.line.astromech) return bb(b, find, marks)
         val (domeKey, domeId) = artFor(b, Slot.DOME)
         val (bodyKey, bodyId) = artFor(b, Slot.BODY)
         val (legKey, legId) = artFor(b, Slot.LEGS)

@@ -103,9 +103,11 @@ R, C and A-LT parts fit each other, so any dome, body and leg set can go on any 
 | Domes | R2 (4), R3 clear-top (3), R4 (2), R5 (3), R0 (2), R6 (3), C (4), A-LT (2) |
 | Bodies | R (3), C (2), A-LT (2) |
 | Leg sets | R (3, with center leg), C (2, with center wheel), A-LT (2, treads, no center) |
-| Extras | jet and blaster attachments (light up from the accessory port, mask 8/16), body detail pieces, accessory panels, A-LT accent strips, C dome arms, body extender, tow cable and crate, drum kit |
+| Extras | jet or blaster attachments (light up from the accessory port, mask 8/16), body detail pieces, accessory panels, A-LT accent strips, C dome arms and antenna, body extender, tow cable and crate, R-series tools |
+| BB heads | round (4), flat (3), tall (3) |
+| BB body spheres | rings (3), hub (3), wedge, plain, cutaway |
 
-The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-LT* chart (v1.0, [Galaxy's Edge Explorers](https://galaxysedgeexplorers.com)). The part drawings are Sam's own (see Part art below), not traces of the chart. Droid Depot keeps changing its range, so every slot also has **Paint your own**: pick the shape, then main and trim colors from 14 swatches.
+The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-LT* chart (v1.0, [Galaxy's Edge Explorers](https://galaxysedgeexplorers.com)). The part drawings are Sam's own (see Part art below), not traces of the chart. Droid Depot keeps changing its range, so every slot also has **Paint your own**: pick the shape, then main and trim colors from 15 swatches. BB heads and spheres are each drawn in their own colors, so they're picked whole.
 
 ![Drawn droids, the build step and the Lights tab](docs/build.png)
 
@@ -124,7 +126,7 @@ The droids are drawn with Sam's part drawings, one SVG per part shape, in `app/s
 - R-series tools stand in the tall front panels of an R body, three a side: articulated arm, computer terminal arm and power charge arm on the left; utility saw, grasping arm and data probe on the right;
 - the tow cable hooks onto the body's right side, with its crate on the ground.
 
-A droid that fits is drawn at the same scale as any other, so droids compare by size; a wide one (tow crate, articulated arm) is shrunk to fit.
+A BB unit's head sits on top of its sphere. The sheet's BB parts were drawn larger than the astromech parts, so the pack shrinks them to Droid Depot's sizes (a BB unit about 10 in tall, an R unit about 12.5 in). A droid that fits is drawn at the same scale as any other, so droids compare by size; a wide one (tow crate, articulated arm) is shrunk to fit.
 
 ### Your own drawings
 
@@ -146,6 +148,8 @@ The easiest start is to edit the bundled files. In each SVG:
 | Jet, blaster | `mount-leg` (the clip), `mount-glow` (where it lights up) |
 | Arm, antenna | `mount-dome` (the plug) |
 | Tool, extender | `mount-body` (the plug, or the top edge) |
+| BB body sphere | `mount-head` (where the head's bottom sits), `mount-ground` |
+| BB head | `mount-body` (its bottom edge) |
 | Tow cable | `mount-body` (the hook end), `mount-ground` (the crate's bottom) |
 
 Side legs, jets, blasters and the left dome arm are drawn for the left side and mirrored for the right. A file named after a catalog part, like `dome-r6-red.svg`, overrides the shape's file for that one colorway; the clear A-LT dome ships that way, as `dome-alt-clear.svg`. Files can be up to 1 MB each, and up to 200 per load. Anything not named below is skipped and listed in the report.
@@ -182,6 +186,10 @@ Side legs, jets, blasters and the left dome arm are drawn for the left side and 
 | `tool-data-probe.svg` | Data probe |  |
 | `tool-grasping-arm.svg` | Grasping arm |  |
 | `tool-utility-saw.svg` | Utility saw |  |
+| `BB-round-head.svg`, `BB-flat-head.svg`, `BB-tall-head.svg` | BB heads |  |
+| `BB-rings-body.svg`, `BB-hub-body.svg`, `BB-wedge-body.svg`, `BB-plain-body.svg`, `BB-cutaway-body.svg` | BB body spheres |  |
+
+BB heads and spheres carry no recolor classes: each file is one colorway. The shape's file is its first colorway, and the others ship as catalog-part files such as `dome-bb-round-black.svg` and `body-bb-hub-purple.svg`.
 
 ## Stick tuning
 

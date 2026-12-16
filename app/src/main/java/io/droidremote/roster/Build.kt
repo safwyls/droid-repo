@@ -32,13 +32,19 @@ enum class DroidLine(val label: String, val short: String) {
     }
 }
 
-/** Dome shapes on the conveyor, named the way the chart and the cast members name them. */
-enum class DomeStyle(val label: String) {
+/** Dome shapes on the conveyor, named the way the chart and the cast members name them. BB heads count as domes. */
+enum class DomeStyle(val label: String, val bb: Boolean = false) {
     R2("R2"), R3("R3"), R4("R4"), R5("R5"), R6("R6"), R0("R0"),
     C_FLAT("C, flat"), C_ROUND("C, round"), ALT("A-LT"),
+    BB_ROUND("Round", bb = true), BB_FLAT("Flat", bb = true), BB_TALL("Tall", bb = true),
 }
 
-enum class BodyStyle(val label: String) { R("R"), C("C"), ALT("A-LT") }
+/** Body shapes. A BB body sphere's shape is its panel pattern. */
+enum class BodyStyle(val label: String, val bb: Boolean = false) {
+    R("R"), C("C"), ALT("A-LT"),
+    BB_RINGS("Rings", bb = true), BB_HUB("Hub", bb = true), BB_WEDGE("Wedge", bb = true),
+    BB_PLAIN("Plain", bb = true), BB_CUTAWAY("Cutaway", bb = true),
+}
 enum class LegStyle(val label: String) { R("R legs"), C("C legs"), ALT("A-LT legs") }
 enum class CenterStyle(val label: String) { LEG("Leg"), WHEEL("Wheel"), NONE("None") }
 
@@ -82,6 +88,7 @@ object PartColors {
         Swatch("purple", "Purple", 0xFF7A4CB0),
         Swatch("red", "Red", 0xFFC8342A),
         Swatch("orange", "Orange", 0xFFE08A26),
+        Swatch("amber", "Amber", 0xFFE9A030),
         Swatch("yellow", "Yellow", 0xFFE9CF52),
         Swatch("gold", "Gold", 0xFFC59F4C, metallic = true),
         Swatch("rosegold", "Rose gold", 0xFFC8948A, metallic = true),
@@ -142,10 +149,7 @@ data class DroidBuild(
             DroidLine.R -> DroidBuild()
             DroidLine.C -> PartsCatalog.apply(DroidBuild(line = l), "dome-c-orange", "body-c-white", "legs-c-white")
             DroidLine.ALT -> PartsCatalog.apply(DroidBuild(line = l), "dome-alt-white", "body-alt-white", "legs-alt-white")
-            DroidLine.BB -> DroidBuild(
-                line = l, dome = Paint("white", "orange"), body = Paint("white", "orange"),
-                centerStyle = CenterStyle.NONE,
-            )
+            DroidLine.BB -> PartsCatalog.apply(DroidBuild(line = l, centerStyle = CenterStyle.NONE), "dome-bb-round-white", "body-bb-hub-orange")
         }
 
         /** Attachments that plug into the accessory port: one at a time. */
@@ -170,7 +174,8 @@ data class CatalogPart(
     val center: CenterStyle = CenterStyle.LEG,
     val centerPaint: Paint = paint,
 ) {
-    val name: String get() = "$series ${slot.label.lowercase()}, ${paint.words.lowercase()}"
+    val name: String get() = "$series ${(if (bb && slot == Slot.DOME) "head" else slot.label.lowercase())}, ${paint.words.lowercase()}"
+    val bb: Boolean get() = when (slot) { Slot.DOME -> dome.bb; Slot.BODY -> body.bb; Slot.LEGS -> false }
 
     fun applyTo(b: DroidBuild): DroidBuild = when (slot) {
         Slot.DOME -> b.copy(domeStyle = dome, dome = paint)
@@ -233,11 +238,34 @@ object PartsCatalog {
         legs("c-blue", "C", LegStyle.C, "blue", "gray", CenterStyle.WHEEL, "gray", "black"),
         legs("alt-white", "A-LT", LegStyle.ALT, "white", "red", CenterStyle.NONE),
         legs("alt-black", "A-LT", LegStyle.ALT, "black", "gray", CenterStyle.NONE),
+
+        // BB units: heads and body spheres, each drawn in its own colours
+        dome("bb-round-white", "BB", DomeStyle.BB_ROUND, "white", "amber"),
+        dome("bb-round-orange", "BB", DomeStyle.BB_ROUND, "orange", "silver"),
+        dome("bb-round-black", "BB", DomeStyle.BB_ROUND, "black", "silver"),
+        dome("bb-round-purple", "BB", DomeStyle.BB_ROUND, "purple", "white"),
+        dome("bb-flat-black", "BB", DomeStyle.BB_FLAT, "black", "blue"),
+        dome("bb-flat-purple", "BB", DomeStyle.BB_FLAT, "purple", "blue"),
+        dome("bb-flat-white", "BB", DomeStyle.BB_FLAT, "white", "orange"),
+        dome("bb-tall-blue", "BB", DomeStyle.BB_TALL, "blue", "black"),
+        dome("bb-tall-white", "BB", DomeStyle.BB_TALL, "white", "gray"),
+        dome("bb-tall-amber", "BB", DomeStyle.BB_TALL, "amber", "gray"),
+        body("bb-hub-orange", "BB", BodyStyle.BB_HUB, "white", "orange"),
+        body("bb-hub-purple", "BB", BodyStyle.BB_HUB, "purple", "white"),
+        body("bb-hub-black", "BB", BodyStyle.BB_HUB, "black", "gray"),
+        body("bb-rings-black", "BB", BodyStyle.BB_RINGS, "white", "black"),
+        body("bb-rings-purple", "BB", BodyStyle.BB_RINGS, "white", "purple"),
+        body("bb-rings-amber", "BB", BodyStyle.BB_RINGS, "white", "amber"),
+        body("bb-wedge-orange", "BB", BodyStyle.BB_WEDGE, "orange", "black"),
+        body("bb-plain-blue", "BB", BodyStyle.BB_PLAIN, "blue", "gray"),
+        body("bb-cutaway-amber", "BB", BodyStyle.BB_CUTAWAY, "amber", "white"),
     )
     private val byId = ALL.associateBy { it.id }
 
     operator fun get(id: String): CatalogPart? = byId[id]
     fun of(slot: Slot) = ALL.filter { it.slot == slot }
+    /** The parts of one slot that fit a line: BB parts for BB units, the rest for astromechs. */
+    fun of(slot: Slot, line: DroidLine) = of(slot).filter { it.bb == !line.astromech }
 
     /** The catalog part in that slot of [b], or null when it's been painted by hand. */
     fun fitted(b: DroidBuild, slot: Slot): CatalogPart? = of(slot).firstOrNull { it.fitted(b) }
@@ -266,6 +294,10 @@ object BuildCodec {
         if (o == null) return null
         val line = enumOr(o.optString("line"), DroidLine.R)
         val d = DroidBuild.defaultFor(line)
+        // a BB unit takes BB parts only, an astromech none; earlier BB sheets had no shapes at all
+        fun fits(bb: Boolean) = bb == !line.astromech
+        val domeStyle = enumOr(o.optString("domeStyle"), d.domeStyle).takeIf { fits(it.bb) }
+        val bodyStyle = enumOr(o.optString("bodyStyle"), d.bodyStyle).takeIf { fits(it.bb) }
         val accents = buildMap {
             o.optJSONObject("accents")?.let { a ->
                 a.keys().forEach { k -> val acc = Accessory.entries.firstOrNull { it.name == k }; val c = a.optString(k); if (acc != null && c in acc.colors) put(acc, c) }
@@ -273,10 +305,10 @@ object BuildCodec {
         }
         return DroidBuild(
             line = line,
-            domeStyle = enumOr(o.optString("domeStyle"), d.domeStyle),
-            dome = paint(o.optJSONObject("dome"), d.dome),
-            bodyStyle = enumOr(o.optString("bodyStyle"), d.bodyStyle),
-            body = paint(o.optJSONObject("body"), d.body),
+            domeStyle = domeStyle ?: d.domeStyle,
+            dome = if (domeStyle == null) d.dome else paint(o.optJSONObject("dome"), d.dome),
+            bodyStyle = bodyStyle ?: d.bodyStyle,
+            body = if (bodyStyle == null) d.body else paint(o.optJSONObject("body"), d.body),
             legStyle = enumOr(o.optString("legStyle"), d.legStyle),
             legs = paint(o.optJSONObject("legs"), d.legs),
             centerStyle = enumOr(o.optString("centerStyle"), d.centerStyle),

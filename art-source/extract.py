@@ -69,6 +69,13 @@ SEL = {
     'jet-left': [(55, None)], 'jet-right': [(56, None)],
     'tool-articulated-arm': rng(57, 60), 'tool-computer-terminal': rng(61, 64), 'tool-power-charge': rng(65, 68),
     'tool-data-probe': rng(69, 72), 'tool-grasping-arm': rng(73, 76), 'tool-utility-saw': rng(77, 82),
+    # BB units: body spheres, then heads
+    'bb-body-1': rng(83, 113), 'bb-body-2': rng(114, 143), 'bb-body-3': rng(144, 172),
+    'bb-body-4': rng(173, 207), 'bb-body-5': rng(208, 238), 'bb-body-6': rng(239, 266),
+    'bb-body-7': rng(267, 299), 'bb-body-8': rng(300, 332), 'bb-body-9': rng(333, 376),
+    'bb-round-1': rng(377, 393), 'bb-round-2': rng(394, 410), 'bb-round-3': rng(411, 427), 'bb-round-4': rng(428, 444),
+    'bb-tall-1': rng(445, 457), 'bb-tall-2': rng(458, 470), 'bb-tall-3': rng(471, 483),
+    'bb-flat-1': rng(484, 493), 'bb-flat-2': rng(494, 503), 'bb-flat-3': rng(504, 513),
 }
 
 def write(name, sel, outdir, pad=4):

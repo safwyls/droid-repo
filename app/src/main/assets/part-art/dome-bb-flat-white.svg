@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3426.33 1965.92 306.54 172.62" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;" data-main="white" data-trim="orange">
+  <title>BB flat head, white and orange</title>
+  <g transform="scale(0.78)">
+    <g transform="matrix(2.601376,0,0,2.601376,1743.118256,2578.819734)">
+      <path d="M1020.08,49.083L1036.08,2.083L1153.08,2.083L1168.08,49.083L1152.08,61.083L1037.08,61.083L1020.08,49.083Z" style="fill:white;fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,1743.118256,2669.867975)">
+      <path d="M1021.08,12.083L1168.08,12.083L1167.08,16.083L1021.08,16.083L1021.08,12.083Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,1743.118256,2399.324861)">
+      <path d="M1110.08,70.083L1110.08,58.083M1118.08,70.083L1118.08,58.083M1035.08,74.083L1154.08,74.083" style="fill:none;fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,1743.118256,2539.79917)">
+      <path d="M1034.08,25.083L1067.08,25.083L1065.08,33.083L1031.08,33.083L1034.08,25.083ZM1030.08,41.083L1037.08,41.083L1034.08,53.083L1027.08,53.083L1030.08,41.083ZM1042.08,41.083L1050.08,41.083L1048.08,53.083L1039.08,53.083L1042.08,41.083ZM1123.08,39.083L1130.08,39.083L1133.08,52.083L1126.08,52.083L1123.08,39.083ZM1138.08,25.083L1149.08,25.083L1157.08,52.083L1143.08,52.083L1138.08,25.083Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(-2.601376,0,0,2.601376,7258.451811,2581.421188)">
+      <circle cx="1060.08" cy="31.083" r="6" style="fill:white;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,1743.118256,2487.771648)">
+      <path d="M1120.08,45.083L1125.08,45.083L1127.08,53.083L1122.08,53.083L1120.08,45.083ZM1128.08,45.083L1133.08,45.083L1135.08,53.083L1130.08,53.083L1128.08,45.083Z" style="fill:rgb(71,121,176);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(-2.601376,0,0,2.601376,7435.345386,2550.204675)">
+      <circle cx="1094.08" cy="37.083" r="18.7" style="fill:rgb(163,163,163);stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(-46.876797,0,0,46.876797,4585.693949,2650.210157)">
+      <circle cx="-0.075" cy="-0.075" r="0.943" style="fill:url(#_Radial27);stroke:rgb(21,21,23);stroke-width:0.03px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,1743.118256,2578.819734)">
+      <path d="M1020.08,49.083L1036.08,2.083L1153.08,2.083L1168.08,49.083L1152.08,61.083L1037.08,61.083L1020.08,49.083Z" style="fill:none;fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.6px;" />
+    </g>
+    <g transform="matrix(0,-2.601376,-2.601376,0,4733.824889,5356.213605)">
+      <path d="M1065.58,72.583L1088.58,72.583" style="fill:none;fill-rule:nonzero;stroke:rgb(48,47,48);stroke-width:1.6px;" />
+    </g>
+  </g>
+  <rect id="mount-body" x="3429.45" y="2135.42" width="300.30" height="0.78" fill="none" />
+  <defs>
+    <radialGradient id="_Radial27" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-1,0,0,1,-0.150943,0)">
+      <stop offset="0" style="stop-color:white;stop-opacity:1" />
+      <stop offset="0.36" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+      <stop offset="0.8" style="stop-color:rgb(57,57,57);stop-opacity:1" />
+      <stop offset="1" style="stop-color:rgb(17,17,17);stop-opacity:1" />
+    </radialGradient>
+  </defs>
+</svg>

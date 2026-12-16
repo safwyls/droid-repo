@@ -45,8 +45,10 @@ class HitZoneTest {
 
     @Test fun bbHeadTurnsAndBodyPlays() {
         val bb = DroidBuild.defaultFor(DroidLine.BB)
-        assertEquals(DroidZone.DOME_RIGHT, hitZone(bb, null, Offset(59.5f, 37f)))
-        assertEquals(DroidZone.BODY, hitZone(bb, null, Offset(50f, 80f)))
+        val f = frame(bb)
+        assertEquals(DroidZone.DOME_RIGHT, hitZone(bb, f, Offset(f.dome.right - 3f, f.dome.center.y)))
+        assertEquals(DroidZone.BODY, hitZone(bb, f, f.body.center))
+        assertNull(hitZone(bb, null, f.body.center))
         assertEquals(listOf(DroidZone.DOME_LEFT, DroidZone.DOME_RIGHT, DroidZone.BODY), zonesFor(bb))
     }
 }

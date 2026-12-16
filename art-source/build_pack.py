@@ -219,12 +219,35 @@ boxes = json.load(open('raw/boxes.json'))
 style = X.root.get('style', '')
 report = {}
 
-def emit(name, src, cfg, markers, folder=OUT, mark=None):
+def used_defs(svg):
+    """The sheet's <defs>, cut down to what this file references."""
+    text = ET.tostring(svg, encoding='unicode')
+    want = set(re.findall(r'url\(#([^)]+)\)', text))
+    defs = copy.deepcopy(X.defs)
+    byid = {d.get('id'): d for d in defs}
+    todo = list(want)
+    while todo:
+        d = byid.get(todo.pop())
+        ref = d is not None and (d.get('{http://www.w3.org/1999/xlink}href') or d.get('href'))
+        if ref and ref[1:] not in want: want.add(ref[1:]); todo.append(ref[1:])
+    for d in list(defs):
+        if d.get('id') not in want: defs.remove(d)
+    return defs
+
+def emit(name, src, cfg, markers, folder=OUT, mark=None, scale=1.0):
     box = boxes[src]
     groups = X.piece(X.SEL[src])
     if mark: mark(name, groups)
+    if scale != 1.0:
+        # drawn at a different scale from the rest: shrink it about the origin, with its frame and mounts
+        wrap = ET.Element(f'{{{NS}}}g', {'transform': f'scale({scale})'})
+        for g in groups: wrap.append(g)
+        groups = [wrap]
+        box = [v * scale for v in box]
+        markers = {k: tuple(v * scale for v in r) for k, r in markers.items()}
     svg, counts = svg_for(groups, box, cfg, name, markers, style)
-    svg.append(copy.deepcopy(X.defs))
+    defs = used_defs(svg)
+    if len(defs): svg.append(defs)
     write(svg, f'{folder}/{name}.svg')
     report[name] = counts
 
@@ -262,6 +285,40 @@ for name, cfg in EXTRAS.items():
     emit(name, src, cfg, m)
 for name, src in SIDE.items():
     emit(name, src, {}, {}, f'{OUT}/side')
+
+# BB units. Each drawing is one colourway, drawn as is (no recolour classes). The first colourway of each
+# shape is the shape's own file; the others are named after their catalog part.
+# The sheet's BB parts are drawn larger than the astromech parts. Droid Depot gives an R unit as about 12.5 in
+# tall and 8.5 in wide (the R parts here: about 70 units an inch) and a BB unit as about 10 in tall and 7 in
+# wide, so the BB parts shrink to match.
+BB_SCALE = 0.78
+BB = {
+    # shape file: [(piece, catalog id, (main, trim)), ...]
+    'BB-rings-body': [('bb-body-1', 'body-bb-rings-black', ('white', 'black')), ('bb-body-2', 'body-bb-rings-purple', ('white', 'purple')),
+                      ('bb-body-3', 'body-bb-rings-amber', ('white', 'amber'))],
+    'BB-hub-body': [('bb-body-8', 'body-bb-hub-orange', ('white', 'orange')), ('bb-body-7', 'body-bb-hub-purple', ('purple', 'white')),
+                    ('bb-body-9', 'body-bb-hub-black', ('black', 'gray'))],
+    'BB-wedge-body': [('bb-body-4', 'body-bb-wedge-orange', ('orange', 'black'))],
+    'BB-plain-body': [('bb-body-5', 'body-bb-plain-blue', ('blue', 'gray'))],
+    'BB-cutaway-body': [('bb-body-6', 'body-bb-cutaway-amber', ('amber', 'white'))],
+    'BB-round-head': [('bb-round-3', 'dome-bb-round-white', ('white', 'amber')), ('bb-round-1', 'dome-bb-round-orange', ('orange', 'silver')),
+                      ('bb-round-2', 'dome-bb-round-black', ('black', 'silver')), ('bb-round-4', 'dome-bb-round-purple', ('purple', 'white'))],
+    'BB-flat-head': [('bb-flat-1', 'dome-bb-flat-black', ('black', 'blue')), ('bb-flat-2', 'dome-bb-flat-purple', ('purple', 'blue')),
+                     ('bb-flat-3', 'dome-bb-flat-white', ('white', 'orange'))],
+    'BB-tall-head': [('bb-tall-1', 'dome-bb-tall-blue', ('blue', 'black')), ('bb-tall-2', 'dome-bb-tall-white', ('white', 'gray')),
+                     ('bb-tall-3', 'dome-bb-tall-amber', ('amber', 'gray'))],
+}
+for shape, ways in BB.items():
+    for i, (src, cid, paint) in enumerate(ways):
+        x0, y0, x1, y1 = [v + d for v, d in zip(boxes[src], (4, 4, -4, -4))]
+        if shape.endswith('body'):
+            d = x1 - x0
+            # the head sits on the top of the sphere, sunk in a little so it reads as seated
+            m = {'head': ((x0 + x1) / 2 - 1, y0 + 0.025 * d, 2, 1), 'ground': (x0, y1, d, 1)}
+        else:
+            m = {'body': (x0, y1, x1 - x0, 1)}
+        name = shape if i == 0 else cid
+        emit(name, src, {'paint': paint, 'title': f"{shape.replace('-', ' ')}, {paint[0]} and {paint[1]}"}, m, scale=BB_SCALE)
 
 # the tow cable and crate: its own file, same scale; the fitting end hooks to the body
 tow = ET.parse('tow-and-crate.svg').getroot()

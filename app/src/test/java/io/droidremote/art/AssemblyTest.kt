@@ -104,8 +104,24 @@ class AssemblyTest {
         assertEquals(skirtTop, s.pieces[ext].place(marks["extender"]!!.mount("body")).top, 0.5f)
     }
 
-    @Test fun bbHasNoScene() {
-        assertNull(Assembly.build(DroidBuild.defaultFor(DroidLine.BB), ::find) { it.second })
+    @Test fun everyBbPartHasItsOwnDrawing() {
+        // BB parts are drawn whole, so every catalog part needs its drawing: its own file or its shape's
+        PartsCatalog.ALL.filter { it.bb }.forEach { p ->
+            val key = if (p.slot == io.droidremote.roster.Slot.DOME) ArtKey.dome(p.dome) else ArtKey.body(p.body)
+            val m = marks[p.id] ?: key.names.firstNotNullOf { marks[it.lowercase()] }
+            assertEquals(p.id, p.paint.main to p.paint.trim, m.main to m.trim)
+        }
+    }
+
+    @Test fun bbHeadSitsOnTheSphere() {
+        for (head in listOf("dome-bb-round-white", "dome-bb-flat-black", "dome-bb-tall-amber")) {
+            val s = scene(PartsCatalog.apply(DroidBuild.defaultFor(DroidLine.BB), head, "body-bb-plain-blue"))
+            assertEquals(2, s.pieces.size)
+            assertEquals(0f, s.bounds.bottom, 4.5f)
+            // seated a little into the top of the sphere, centred over it
+            assertTrue(head, s.dome.bottom > s.body.top && s.dome.bottom < s.body.top + 0.06f * s.body.height)
+            assertEquals(0f, s.dome.center.x, 2f)
+        }
     }
 
     @Test fun framingKeepsTheDroidOnTheGrid() {

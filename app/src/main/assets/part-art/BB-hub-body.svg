@@ -1,0 +1,107 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="831.44 2907.61 501.33 501.33" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;" data-main="white" data-trim="orange">
+  <title>BB hub body, white and orange</title>
+  <g transform="scale(0.78)">
+    <g transform="matrix(-2.601376,0,0,2.601376,2422.883433,3656.050007)">
+      <ellipse cx="398.083" cy="151.083" rx="122" ry="122" style="fill:white;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3258.43045)">
+      <path d="M281.633,267.533C293.561,229.369 323.519,199.411 361.683,187.483C345.283,223.783 318.6,250.466 281.633,267.533Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3258.43045)">
+      <path d="M434.483,187.483C472.647,199.411 502.605,229.369 514.533,267.533C478.233,251.133 451.55,224.449 434.483,187.483Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,4053.670344)">
+      <path d="M514.533,34.633C502.605,72.797 472.647,102.755 434.483,114.683C450.883,78.383 477.567,51.7 514.533,34.633Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,4053.670344)">
+      <path d="M361.683,114.683C323.519,102.755 293.561,72.797 281.633,34.633C317.933,51.033 344.617,77.716 361.683,114.683Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(-2.601376,0,0,2.601376,2422.883433,3656.050007)">
+      <ellipse cx="398.083" cy="151.083" rx="82" ry="82" style="fill:rgb(223,87,30);stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3232.026483)">
+      <path d="M288.083,261.083C300.074,236.178 320.179,216.073 345.083,204.083C333.75,226.083 314.75,245.083 288.083,261.083Z" style="fill:rgb(5,5,5);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3232.026483)">
+      <path d="M451.083,204.083C475.988,216.073 496.093,236.178 508.083,261.083C486.083,249.749 467.083,230.749 451.083,204.083Z" style="fill:rgb(5,5,5);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,4080.073531)">
+      <path d="M508.083,41.083C496.093,65.988 475.988,86.093 451.083,98.083C462.417,76.083 481.417,57.083 508.083,41.083Z" style="fill:rgb(5,5,5);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,4080.073531)">
+      <path d="M345.083,98.083C320.179,86.093 300.074,65.988 288.083,41.083C310.083,52.417 329.083,71.417 345.083,98.083Z" style="fill:rgb(5,5,5);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(-2.601376,0,0,2.601376,2422.883433,3656.050007)">
+      <ellipse cx="398.083" cy="151.083" rx="56" ry="56" style="fill:rgb(4,4,4);stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3731.041957)">
+      <path d="M426.501,199.024L421.569,186.547C412.477,189.65 402.836,190.821 393.265,189.984C355.557,186.685 327.243,152.941 330.542,115.233C331.577,103.405 335.647,92.042 342.358,82.246L332.01,74.315M477.555,143.262L451.915,138.006M351.623,91.088L342.445,81.25" style="fill:none;fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(1.839454,1.839448,1.839448,-1.839454,415.251169,3686.703146)">
+      <path d="M339.815,115.728L385.641,115.728" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839458,1.839444,1.839444,-1.839458,407.630711,3668.310738)">
+      <path d="M332.05,122.799L407.548,122.799" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839452,1.839449,1.839449,-1.839452,400.01316,3649.913842)">
+      <path d="M330.772,129.87L422.968,129.87" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839451,1.839451,1.839451,-1.839451,392.39388,3631.517534)">
+      <path d="M332.707,136.941L435.176,136.941" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839451,1.839451,1.839451,-1.839451,384.774699,3613.123204)">
+      <path d="M336.929,144.013L445.096,144.012" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839451,1.839451,1.839451,-1.839451,377.156057,3594.730174)">
+      <path d="M343.083,151.083L453.083,151.083" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839451,1.839451,1.839451,-1.839451,369.536337,3576.334543)">
+      <path d="M351.071,158.154L459.238,158.154" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839451,1.839451,1.839451,-1.839451,361.917156,3557.940213)">
+      <path d="M360.991,165.225L463.46,165.225" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839451,1.839451,1.839451,-1.839451,354.297436,3539.544582)">
+      <path d="M373.199,172.297L465.395,172.297" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839451,1.839451,1.839451,-1.839451,346.678794,3521.151552)">
+      <path d="M388.619,179.368L464.116,179.368" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(1.839451,1.839451,1.839451,-1.839451,339.059074,3502.755921)">
+      <path d="M410.526,186.439L456.352,186.439" style="fill:none;fill-rule:nonzero;stroke:rgb(34,34,36);stroke-width:0.88px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3434.01033)">
+      <path d="M387.083,181.538C394.344,180.083 401.822,180.083 409.083,181.538L409.083,200.438C409.083,205.104 406.75,207.438 402.083,207.438L394.083,207.438C389.417,207.438 387.083,205.104 387.083,200.438L387.083,181.538Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(-2.601376,0,0,2.601376,2422.883433,3447.940699)">
+      <circle cx="398.083" cy="191.083" r="6.7" style="fill:rgb(223,87,30);stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3656.050787)">
+      <path d="M452.983,140.083C454.438,147.344 454.438,154.822 452.983,162.083L434.083,162.083C429.417,162.083 427.083,159.749 427.083,155.083L427.083,147.083C427.083,142.416 429.417,140.083 434.083,140.083L452.983,140.083Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(0,-2.601376,-2.601376,0,1884.39858,5188.693139)">
+      <circle cx="438.083" cy="151.083" r="6.7" style="fill:rgb(223,87,30);stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3878.089423)">
+      <path d="M409.083,120.628C401.822,122.083 394.344,122.083 387.083,120.628L387.083,101.729C387.083,97.062 389.417,94.729 394.083,94.729L402.083,94.729C406.75,94.729 409.083,97.062 409.083,101.729L409.083,120.628Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3864.160875)">
+      <path d="M398.083,117.783C394.386,117.783 391.383,114.78 391.383,111.083C391.383,107.385 394.386,104.383 398.083,104.383C401.781,104.383 404.783,107.385 404.783,111.083C404.783,114.78 401.781,117.783 398.083,117.783Z" style="fill:rgb(223,87,30);stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(2.601376,0,0,2.601376,351.756227,3656.050787)">
+      <path d="M343.183,162.083C341.729,154.822 341.729,147.344 343.183,140.083L362.083,140.083C366.75,140.083 369.083,142.416 369.083,147.083L369.083,155.083C369.083,159.749 366.75,162.083 362.083,162.083L343.183,162.083Z" style="fill:rgb(223,87,30);fill-rule:nonzero;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(0,2.601376,2.601376,0,890.24108,3117.565934)">
+      <circle cx="358.083" cy="151.083" r="6.7" style="fill:rgb(223,87,30);stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(-1.839451,-1.839451,-1.839451,1.839451,2708.344777,4374.655897)">
+      <ellipse cx="447.581" cy="200.581" rx="7.5" ry="7.5" style="fill:none;stroke:rgb(21,21,23);stroke-width:0.48px;" />
+    </g>
+    <g transform="matrix(-2.601376,0,0,2.601376,2422.883433,3656.050007)">
+      <ellipse cx="398.083" cy="151.083" rx="122" ry="122" style="fill:none;stroke:rgb(48,47,48);stroke-width:1.6px;" />
+    </g>
+  </g>
+  <rect id="mount-head" x="1081.33" y="2923.11" width="1.56" height="0.78" fill="none" />
+  <rect id="mount-ground" x="834.56" y="3405.82" width="495.09" height="0.78" fill="none" />
+</svg>
