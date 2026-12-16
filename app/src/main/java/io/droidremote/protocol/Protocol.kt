@@ -326,6 +326,65 @@ fun String.hexToBytesOrNull(): ByteArray? {
  * Stick-to-motor mapping. The droid's motors stall (and whine) below a minimum PWM value,
  * so any stick deflection past the deadzone starts at [start] and scales up to [top].
  */
+/**
+ * Sticks to wheel commands, each -1..1 (sign is direction, size is how far between start power and top speed).
+ *
+ * The droid's motors stall below start power, so any non-zero command runs a wheel at start power or more.
+ * Mixing the turn in at full strength made the slightest sideways nudge spin both wheels at start power in
+ * opposite directions. So: the deadzone is round (on the stick, not per wheel); within about 22 degrees of an
+ * axis the stick snaps to it, so a straight push stays straight and a sideways one turns on the spot; and the
+ * turn is scaled by [turn] before mixing.
+ *
+ * [digital] works like the droid's own remote: past [DIGITAL_THRESHOLD] of travel the stick is one of eight
+ * buttons, each at a fixed speed. Forward and back run at top speed, turning on the spot at [turn] of it, and
+ * the diagonals arc, one wheel faster than the other.
+ */
+object DriveMix {
+    /** The minor axis is dropped when it's under this fraction of the major one (about 22 degrees). */
+    const val SNAP = 0.4f
+    /** How far the stick has to go before a button counts as pressed. */
+    const val DIGITAL_THRESHOLD = 0.35f
+    const val TURN = 0.45f
+
+    data class Wheels(val left: Float, val right: Float)
+
+    /** The deadzone a stick shows: the larger of the setting and, when digital, the button threshold. */
+    fun shownDeadzone(deadzone: Float, digital: Boolean) = if (digital) maxOf(deadzone, DIGITAL_THRESHOLD) else deadzone
+
+    /** One stick (or split sticks) to both wheels: [x] turns right, [y] drives forward. */
+    fun arcade(x: Float, y: Float, turn: Float = TURN, deadzone: Float = SpeedCurve.DEADZONE, digital: Boolean = false): Wheels {
+        val cx = x.coerceIn(-1f, 1f); val cy = y.coerceIn(-1f, 1f)
+        val mag = kotlin.math.hypot(cx, cy).coerceAtMost(1f)
+        val dz = shownDeadzone(deadzone.coerceIn(0f, 0.9f), digital)
+        if (mag <= dz || mag == 0f) return Wheels(0f, 0f)
+        var tx = cx; var ty = cy
+        if (kotlin.math.abs(tx) < SNAP * kotlin.math.abs(ty)) tx = 0f
+        if (kotlin.math.abs(ty) < SNAP * kotlin.math.abs(tx)) ty = 0f
+        if (digital) {
+            tx = kotlin.math.sign(tx); ty = kotlin.math.sign(ty)
+        } else {
+            // motion starts just past the deadzone, so the whole stick is usable
+            val k = ((mag - dz) / (1f - dz)).coerceIn(0f, 1f) / maxOf(kotlin.math.hypot(tx, ty), 1e-6f)
+            tx *= k; ty *= k
+        }
+        val t = turn.coerceIn(0.05f, 1f)
+        val l = ty + tx * t
+        val r = ty - tx * t
+        // keep the ratio between the wheels when one would go past full
+        val over = maxOf(1f, kotlin.math.abs(l), kotlin.math.abs(r))
+        return Wheels(l / over, r / over)
+    }
+
+    /** One stick per wheel. */
+    fun tank(v: Float, deadzone: Float = SpeedCurve.DEADZONE, digital: Boolean = false): Float {
+        val a = kotlin.math.abs(v.coerceIn(-1f, 1f))
+        val dz = shownDeadzone(deadzone.coerceIn(0f, 0.9f), digital)
+        if (a <= dz) return 0f
+        val out = if (digital) 1f else ((a - dz) / (1f - dz)).coerceIn(0f, 1f)
+        return if (v < 0) -out else out
+    }
+}
+
 object SpeedCurve {
     const val DEADZONE = 0.08f
 
@@ -334,7 +393,7 @@ object SpeedCurve {
      * expo: 0 = linear, 1 = fully squared (fine control near start power).
      */
     fun map(v: Float, start: Int, top: Int, deadzone: Float = DEADZONE, expo: Float = 0.4f): Int {
-        val a = kotlin.math.abs(v)
+        val a = kotlin.math.abs(v).coerceAtMost(1f)
         val dz = deadzone.coerceIn(0f, 0.9f)
         if (a <= dz || a == 0f) return 0
         val n = ((a - dz) / (1 - dz)).coerceIn(0f, 1f)

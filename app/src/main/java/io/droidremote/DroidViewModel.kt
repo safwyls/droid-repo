@@ -26,6 +26,7 @@ import io.droidremote.protocol.Motor
 import io.droidremote.protocol.Parking
 import io.droidremote.protocol.PRESET_ROUTINES
 import io.droidremote.protocol.RoutineParser
+import io.droidremote.protocol.DriveMix
 import io.droidremote.protocol.SpeedCurve
 import io.droidremote.protocol.Step
 import io.droidremote.protocol.hexToBytesOrNull
@@ -77,6 +78,10 @@ data class Settings(
     val deadzone: Float = 0.08f,
     /** Stick response: 0 linear, 1 squared. */
     val expo: Float = 0.4f,
+    /** How hard the wheels turn, as a share of driving straight; spinning on the spot uses it too. */
+    val turnPower: Float = DriveMix.TURN,
+    /** Drive stick works like the remote's buttons: fixed speeds instead of following the stick. */
+    val digitalDrive: Boolean = true,
     val mix: MixMode = MixMode.ARCADE,
     val chirpOnConnect: Boolean = true,
     val logWrites: Boolean = false,
@@ -507,6 +512,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
             putInt("drive_start", s.driveStart); putInt("dome_start", s.domeStart)
             putInt("ramp", s.driveRampMs); putInt("dome_ramp", s.domeRampMs)
             putFloat("deadzone", s.deadzone); putFloat("expo", s.expo); putString("mix", s.mix.name)
+            putFloat("turn_power", s.turnPower); putBoolean("digital_drive", s.digitalDrive)
             putBoolean("chirp", s.chirpOnConnect); putBoolean("log_writes", s.logWrites)
             putBoolean("dome_motor2", s.domeViaMotor2); putBoolean("swap_wheels", s.swapWheels)
             putBoolean("invert_dome", s.invertDome)
@@ -526,6 +532,8 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
         driveRampMs = prefs.getInt("ramp", 150),
         domeRampMs = prefs.getInt("dome_ramp", prefs.getInt("ramp", 150)),
         deadzone = prefs.getFloat("deadzone", 0.08f),
+        turnPower = prefs.getFloat("turn_power", DriveMix.TURN),
+        digitalDrive = prefs.getBoolean("digital_drive", true),
         expo = prefs.getFloat("expo", 0.4f),
         mix = runCatching { MixMode.valueOf(prefs.getString("mix", "ARCADE")!!) }.getOrDefault(MixMode.ARCADE),
         chirpOnConnect = prefs.getBoolean("chirp", true),
@@ -538,11 +546,13 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- driving ----------------
 
     /** Arcade input: x = turn (right +), y = throttle (forward +), both -1..1. */
+    /** One-stick input; the drive loop mixes it into the wheels with the current settings. */
     fun setArcade(x: Float, y: Float) {
-        val l = (y + x).coerceIn(-1f, 1f)
-        val r = (y - x).coerceIn(-1f, 1f)
-        manualLeft = l; manualRight = r
+        stickX = x.coerceIn(-1f, 1f); stickY = y.coerceIn(-1f, 1f)
     }
+
+    @Volatile private var stickX = 0f
+    @Volatile private var stickY = 0f
 
     /** Tank input; null leaves that side unchanged (each touch stick drives one wheel). */
     fun setTank(left: Float?, right: Float?) {
@@ -568,7 +578,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     fun setParked(on: Boolean) {
         val a = _roster.value.active ?: return
         if (on) {
-            manualLeft = 0f; manualRight = 0f; splitThrottle = 0f; splitTurn = 0f
+            manualLeft = 0f; manualRight = 0f; splitThrottle = 0f; splitTurn = 0f; stickX = 0f; stickY = 0f
             routineLeft = 0; routineRight = 0
             if (_calibration.value?.first == CalTarget.DRIVE) cancelCalibration()
         }
@@ -644,11 +654,20 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
                     SpeedCurve.cap(SpeedCurve.floor(routineRight, s.driveStart), driveTop),
                     SpeedCurve.cap(SpeedCurve.floor(routineDome, s.domeStart), domeTop),
                 )
-                else -> intArrayOf(
-                    SpeedCurve.map(manualLeft, s.driveStart, driveTop, s.deadzone, s.expo),
-                    SpeedCurve.map(manualRight, s.driveStart, driveTop, s.deadzone, s.expo),
-                    SpeedCurve.map(manualDome, s.domeStart, domeTop, s.deadzone, s.expo),
-                )
+                else -> {
+                    val w = if (s.mix == MixMode.TANK) {
+                        DriveMix.Wheels(DriveMix.tank(manualLeft, s.deadzone, s.digitalDrive), DriveMix.tank(manualRight, s.deadzone, s.digitalDrive))
+                    } else {
+                        DriveMix.arcade(stickX, stickY, s.turnPower, s.deadzone, s.digitalDrive)
+                    }
+                    // the mixer already applied the deadzone; button driving has no curve, it's one speed
+                    val expo = if (s.digitalDrive) 0f else s.expo
+                    intArrayOf(
+                        SpeedCurve.map(w.left, s.driveStart, driveTop, 0f, expo),
+                        SpeedCurve.map(w.right, s.driveStart, driveTop, 0f, expo),
+                        SpeedCurve.map(manualDome, s.domeStart, domeTop, s.deadzone, s.expo),
+                    )
+                }
             }
             if (isParked()) { targets[0] = 0; targets[1] = 0 }
             if (s.swapWheels) { val t = targets[0]; targets[0] = targets[1]; targets[1] = t }
@@ -689,7 +708,7 @@ class DroidViewModel(app: Application) : AndroidViewModel(app) {
     /** Zero every motor in both directions, no ramp. */
     private suspend fun stopAllNow() {
         manualLeft = 0f; manualRight = 0f; manualDome = 0f
-        splitThrottle = 0f; splitTurn = 0f
+        splitThrottle = 0f; splitTurn = 0f; stickX = 0f; stickY = 0f
         routineLeft = 0; routineRight = 0; routineDome = 0
         if (link.state.value != LinkState.READY) return
         for (m in listOf(Motor.LEFT, Motor.RIGHT, Motor.HEAD)) for (d in Direction.entries) {

@@ -195,7 +195,9 @@ BB heads and spheres carry no recolor classes: each file is one colorway. The sh
 
 In Setup:
 
-- **Deadzone (0–30%):** stick travel ignored around centre. The dashed ring on each dial shows it.
+- **Drive like the remote (on by default):** past a third of its travel, the drive stick is one of eight buttons, each at one speed, like the droid's own remote. Forward and back run at top speed, turning on the spot runs at turn speed, and the diagonals arc. Off, speed follows how far you push.
+- **Turn speed:** how hard the wheels turn compared with driving straight, for spinning on the spot and for arcs. Within about 22 degrees of straight ahead, back or sideways, the stick snaps to that direction, so a straight push doesn't drift into a turn and a sideways one turns on the spot.
+- **Deadzone (0–30%):** stick travel ignored around centre, measured round the stick rather than per wheel. The dashed ring on each dial shows it, or the button threshold when driving like the remote.
 - **Response:** linear, or curved for finer control just above start power.
 - **Start power:** the minimum that actually turns each motor, set by calibration and saved per droid.
 - **Top speed (Drive tab) and dome top speed:** measured from start power, so 0% is the slowest the motor turns and 100% is full. Routines are held to it too.

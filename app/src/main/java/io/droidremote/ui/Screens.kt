@@ -67,6 +67,7 @@ import io.droidremote.roster.DroidLine
 import io.droidremote.roster.SavedDroid
 import androidx.activity.compose.BackHandler
 import io.droidremote.ble.LinkState
+import io.droidremote.protocol.DriveMix
 import io.droidremote.protocol.AUDIO_GROUPS
 import io.droidremote.protocol.Beacons
 import io.droidremote.protocol.PERSONALITIES
@@ -413,7 +414,9 @@ private fun DriveTab(vm: DroidViewModel) {
     val domeStick = mix.domeOnOwnStick
     val roster by vm.roster.collectAsState()
     val parked = roster.active?.parked == true
-    val dz = settings.deadzone
+    // the rings on the drive sticks show where they start to drive; the dome stick keeps the plain deadzone
+    val dz = DriveMix.shownDeadzone(settings.deadzone, settings.digitalDrive)
+    val domeDz = settings.deadzone
     BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
         val landscape = maxWidth > maxHeight
         val left: @Composable (Modifier) -> Unit = { m ->
@@ -425,7 +428,7 @@ private fun DriveTab(vm: DroidViewModel) {
         }
         val right: @Composable (Modifier) -> Unit = { m ->
             when (mix) {
-                MixMode.ARCADE -> LabeledDial(m, "Dome", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Dome", dz) { x, _ -> vm.setDome(x) } }
+                MixMode.ARCADE -> LabeledDial(m, "Dome", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Dome", domeDz) { x, _ -> vm.setDome(x) } }
                 MixMode.SPLIT -> LabeledDial(m, "Steer", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Steer", dz, parked) { x, _ -> vm.setSplit(null, x) } }
                 MixMode.TANK -> LabeledDial(m, "Right wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Right wheel", dz, parked) { _, y -> vm.setTank(null, y) } }
             }
@@ -1001,6 +1004,15 @@ private fun SetupTab(vm: DroidViewModel) {
     val owner = roster.active?.name
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Heading("Sticks")
+        SwitchRow(
+            "Drive like the remote", s.digitalDrive,
+            if (s.digitalDrive) "Past a third of its travel the drive stick is a button: one speed each way, like the droid's own remote."
+            else "Speed follows how far you push the drive stick.",
+        ) { on -> vm.updateSettings { it.copy(digitalDrive = on) } }
+        Gauge(
+            "Turn speed", s.turnPower, 0.1f..1f, "${(s.turnPower * 100).roundToInt()}%",
+            hint = "How hard the wheels turn compared with driving straight, for spinning on the spot and for arcs.",
+        ) { v -> vm.updateSettings { it.copy(turnPower = v) } }
         Gauge(
             "Deadzone", s.deadzone, 0f..0.3f, "${(s.deadzone * 100).roundToInt()}%",
             hint = "Stick travel ignored around centre. Shown as the dashed ring on each dial.",
@@ -1008,7 +1020,8 @@ private fun SetupTab(vm: DroidViewModel) {
         Gauge(
             "Response", s.expo, 0f..1f,
             if (s.expo < 0.05f) "Linear" else "${(s.expo * 100).roundToInt()}% curve",
-            hint = "More curve gives finer control near the bottom of the stick.",
+            hint = if (s.digitalDrive) "More curve gives finer control near the bottom of the stick. Drive like the remote uses it for the dome only."
+            else "More curve gives finer control near the bottom of the stick.",
         ) { v -> vm.updateSettings { it.copy(expo = v) } }
         Gauge("Dome top speed", s.domePower, 0f..1f, "${(s.domePower * 100).roundToInt()}%", hint = "0% is the dome's start power.") { v ->
             vm.updateSettings { it.copy(domePower = v) }
