@@ -1,6 +1,6 @@
 # Droid Repo (POC)
 
-![Drive, Routines and Workshop screens](docs/screens.png)
+![Droid, Drive, Sound & light, Routines and Workshop screens](docs/screens.png)
 
 An Android controller for Galaxy's Edge Droid Depot droids, built on community reverse engineering. Kotlin + Jetpack Compose, minSdk 31, no network access, no accounts.
 
@@ -123,7 +123,7 @@ R, C and A-LT parts fit each other, so any dome, body and leg set can go on any 
 
 The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-LT* chart (v1.0, [Galaxy's Edge Explorers](https://galaxysedgeexplorers.com)). The part drawings are Sam's own (see Part art below), not traces of the chart. Droid Depot keeps changing its range, so every slot also has **Paint your own**: pick the shape, then main and trim colors from 15 swatches. BB heads and spheres are each drawn in their own colors, so they're picked whole.
 
-![Your droids, the build step and the Lights screen](docs/build.png)
+![Your droids, the build step and the Lights side of Sound & light](docs/build.png)
 
 When a droid has no build sheet yet, the Droid screen draws a guess from its personality chip. The default chips name their line (R-Series, BB-Series, C1-Series, A-LT Unit). Color chips fit both R and BB units, so for those the guess is an R-unit.
 
