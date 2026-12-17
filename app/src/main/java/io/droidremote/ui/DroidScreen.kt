@@ -3,6 +3,7 @@ package io.droidremote.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -53,7 +55,20 @@ internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () ->
         NoDroidsYet(onClaim)
         return
     }
-    val build = active.buildOrGuess
+    // Editing the build happens right here: the drawing above follows the draft, and the parts take the
+    // place of the keys until it's saved or cancelled.
+    val edit by vm.buildEdit.collectAsState()
+    val draft = edit?.takeIf { it.inPlace && it.address == active.address }
+    // picking another droid drops a half-made edit of this one
+    LaunchedEffect(edit, active.address) { if (edit?.inPlace == true && edit?.address != active.address) vm.editBuildCancel() }
+    val build = draft?.build ?: active.buildOrGuess
+    val editor: @Composable ColumnScope.() -> Unit = {
+        BuildSheet(build, vm::editBuildChange, Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlateButton("Cancel", vm::editBuildCancel, Modifier.weight(1f), center = true)
+            PlateButton("Save build", vm::editBuildSave, Modifier.weight(2f), tone = Tone.Ochre, center = true)
+        }
+    }
     val stage: @Composable (Modifier, Modifier) -> Unit = { m, figure ->
         DroidStage(
             build, m.plate(Batuu.StoneDeep, 12.dp), figure = figure,
@@ -73,9 +88,16 @@ internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () ->
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 stage(Modifier.weight(1f).fillMaxHeight(), Modifier.padding(vertical = 10.dp).fillMaxHeight())
-                Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                if (draft != null) Column(Modifier.weight(1.2f).fillMaxHeight()) { editor() }
+                else Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                     DroidKeys(vm, active, build, onShare, onDomeLights)
                 }
+            }
+        } else if (draft != null) {
+            // the drawing gives up some height so more of the parts show under it
+            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                stage(Modifier.fillMaxWidth().height(250.dp), Modifier.padding(vertical = 8.dp).height(234.dp))
+                editor()
             }
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
@@ -101,7 +123,7 @@ private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild,
             Hint(if (active.build == null) "This drawing is a guess from its personality chip." else build.dome.words + " dome, " + build.body.words.lowercase() + " body")
         }
         Spacer(Modifier.width(8.dp))
-        PlateButton(if (active.build == null) "Fill in its build" else "Edit build", { vm.editBuild(active.address) })
+        PlateButton(if (active.build == null) "Fill in its build" else "Edit build", { vm.editBuild(active.address, inPlace = true) })
     }
     Spacer(Modifier.height(10.dp))
     DomeKeys(vm, Modifier.fillMaxWidth())

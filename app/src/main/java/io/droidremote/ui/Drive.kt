@@ -4,8 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -204,9 +203,9 @@ internal fun DirectionKeys(modifier: Modifier, vm: DroidViewModel, parked: Boole
         key(Pad.LEFT, "◀", "Turn left", 0, 1)
         key(Pad.RIGHT, "▶", "Turn right", 2, 1)
         key(Pad.BACK, "▼", "Back", 1, 2)
-        Box(Modifier.offset(cell, cell).size(cell), contentAlignment = Alignment.Center) {
-            if (parked) Text("Parked", style = MaterialTheme.typography.labelMedium, color = Batuu.OxideHi)
-            else Lamp(pads.isNotEmpty(), Batuu.Ochre, 10.dp)
+        // the middle is under a thumb, so it only ever says why the keys aren't driving
+        if (parked) Box(Modifier.offset(cell, cell).size(cell), contentAlignment = Alignment.Center) {
+            Text("Parked", style = MaterialTheme.typography.labelMedium, color = Batuu.OxideHi)
         }
     }
 }
@@ -225,13 +224,10 @@ private fun PadKey(vm: DroidViewModel, p: Pad, label: String, name: String, park
 /** Sideways, button mode splits the cross between the hands: this one is forward and back, one over the other. */
 @Composable
 private fun ThrottleKeys(vm: DroidViewModel, parked: Boolean, modifier: Modifier) {
-    val pads by vm.pads.collectAsState()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+    // no lamp between them: a thumb would cover it, and the keys themselves show when they're held
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
         PadKey(vm, Pad.FORWARD, "▲", "Forward", parked, Modifier.fillMaxWidth(0.62f), 76.dp)
-        Box(Modifier.height(22.dp), contentAlignment = Alignment.Center) {
-            if (parked) Text("Parked", style = MaterialTheme.typography.labelMedium, color = Batuu.OxideHi)
-            else Lamp(pads.isNotEmpty(), Batuu.Ochre, 10.dp)
-        }
+        if (parked) Text("Parked", style = MaterialTheme.typography.labelMedium, color = Batuu.OxideHi)
         PadKey(vm, Pad.BACK, "▼", "Back", parked, Modifier.fillMaxWidth(0.62f), 76.dp)
     }
 }
@@ -254,19 +250,13 @@ private fun TopSpeed(vm: DroidViewModel) {
 }
 
 /**
- * Everything on Drive that isn't the drive control or the dome keys. First things first: it scrolls on a
- * short screen. Stop, Parked, how to drive, and the sound keys. [sideways] is the narrow, short column between the two
- * hands: the settings key drops down among the sound keys so the three modes get the whole row, and top
- * speed is drawn elsewhere.
+ * Everything on Drive that isn't the drive control or the dome keys, as a grid of full-width rows: Stop,
+ * then how to drive in thirds, the sounds in quarters, and parked, the accessory and the settings in equal
+ * shares. First things first: it scrolls on a short screen. [sideways] is the short column between the two
+ * hands, where top speed is drawn elsewhere.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DriveControls(vm: DroidViewModel, modifier: Modifier, onTune: () -> Unit, sideways: Boolean = false) {
-    val tune: @Composable () -> Unit = {
-        KeyCap(onTune, Modifier.semantics { contentDescription = "Driving settings" }, contentAlignment = Alignment.Center) {
-            GlyphIcon(Glyph.Tune, tint = Batuu.Canvas)
-        }
-    }
     val settings by vm.settings.collectAsState()
     val routine by vm.routineRunning.collectAsState()
     val roster by vm.roster.collectAsState()
@@ -274,40 +264,45 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, onTune: () -> 
     val parked = active?.parked == true
     val accessory = remember(roster) { vm.accessoryGroup() }
     Column(modifier.verticalScroll(rememberScrollState())) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StopPlate(if (routine != null) "Stop $routine" else "Stop", { vm.emergencyStop() }, Modifier.weight(1f))
+        val gap = Arrangement.spacedBy(8.dp)
+        StopPlate(if (routine != null) "Stop $routine" else "Stop", { vm.emergencyStop() }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        // how the wheels are driven: three keys the full width
+        Selector(
+            MixMode.entries.map { it to mixLabel(it) }, settings.mix, { m -> vm.updateSettings { it.copy(mix = m) } },
+            Modifier.fillMaxWidth().semantics { contentDescription = "Drive with" },
+        )
+        Spacer(Modifier.height(10.dp))
+        // four sounds, each a quarter of the row
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
+            listOf("Chatter" to 1, "Happy" to 2, "Scared" to 7, "Alert" to 5).forEach { (name, group) ->
+                PlateButton(
+                    name, { vm.playRandom(group) }, Modifier.weight(1f), tone = Tone.Bone, center = true,
+                    padding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        // and the rest in equal shares: parked, the accessory when one's fitted, and the tuning a page away
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
             if (active != null) {
-                Spacer(Modifier.width(10.dp))
-                Lamp(parked, Batuu.Ochre, 8.dp, Modifier.padding(bottom = 6.dp))
-                Spacer(Modifier.width(6.dp))
                 KeyCap(
                     { vm.setParked(!parked) },
-                    Modifier.semantics { stateDescription = if (parked) "on" else "off" },
-                    tone = Tone.Metal, latched = parked, role = Role.Switch, contentAlignment = Alignment.Center, minHeight = 64.dp,
+                    Modifier.weight(1f).semantics { stateDescription = if (parked) "on" else "off" },
+                    tone = Tone.Metal, latched = parked, lamp = parked, lampColor = Batuu.Ochre,
+                    role = Role.Switch, contentAlignment = Alignment.Center,
                 ) {
                     Text("Parked", style = MaterialTheme.typography.labelLarge, color = if (parked) Batuu.Canvas else Batuu.Dust)
                 }
             }
+            if (accessory != null) {
+                PlateButton(if (accessory == 12) "Fire jets" else "Fire blasters", vm::fireAccessory, Modifier.weight(1f), tone = Tone.Ochre, center = true)
+            }
+            KeyCap(onTune, Modifier.weight(1f).semantics { contentDescription = "Driving settings" }, contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.Tune, tint = Batuu.Canvas)
+            }
         }
         if (parked) Hint("Wheels locked so it stays put. The dome, sounds and lights still work.", Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(10.dp))
-        // how the wheels are driven, and the rest of the tuning a page away
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Selector(
-                MixMode.entries.map { it to mixLabel(it) }, settings.mix, { m -> vm.updateSettings { it.copy(mix = m) } },
-                Modifier.weight(1f).semantics { contentDescription = "Drive with" },
-            )
-            if (!sideways) tune()
-        }
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlateButton("Chatter", { vm.playRandom(1) }, tone = Tone.Bone)
-            PlateButton("Happy", { vm.playRandom(2) }, tone = Tone.Bone)
-            PlateButton("Scared", { vm.playRandom(7) }, tone = Tone.Bone)
-            PlateButton("Alert", { vm.playRandom(5) }, tone = Tone.Bone)
-            if (accessory != null) PlateButton(if (accessory == 12) "Fire jets" else "Fire blasters", vm::fireAccessory, tone = Tone.Ochre)
-            if (sideways) tune()
-        }
         if (!sideways) TopSpeed(vm)
     }
 }

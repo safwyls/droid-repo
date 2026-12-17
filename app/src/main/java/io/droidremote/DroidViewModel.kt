@@ -133,7 +133,7 @@ data class LightCheck(val dome: DomeStyle, val step: Int = 0, val answers: Map<I
 data class BackdropChoice(val id: String, val version: Int = 0)
 
 /** Editing the build sheet of a droid that's already claimed. */
-data class BuildEdit(val address: String, val name: String, val build: DroidBuild)
+data class BuildEdit(val address: String, val name: String, val build: DroidBuild, val inPlace: Boolean = false)
 
 /** How long the accessory key lights the jets or blasters. */
 const val ACCESSORY_FLASH_MS = 1500L
@@ -550,9 +550,10 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     // ---------------- build sheet ----------------
 
-    fun editBuild(address: String) {
+    /** Opens a droid's build for editing: on its own sheet, or [inPlace] on the Droid screen under the drawing. */
+    fun editBuild(address: String, inPlace: Boolean = false) {
         val d = _roster.value.find(address) ?: return
-        _buildEdit.value = BuildEdit(d.address, d.name, d.buildOrGuess)
+        _buildEdit.value = BuildEdit(d.address, d.name, d.buildOrGuess, inPlace)
     }
 
     fun editBuildChange(b: DroidBuild) = _buildEdit.update { it?.copy(build = b) }

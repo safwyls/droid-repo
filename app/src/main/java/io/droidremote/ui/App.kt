@@ -102,12 +102,14 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, start: Dest? = null, request
     val running by vm.routineRunning.collectAsState()
     val beacon by vm.beaconActive.collectAsState()
     val shown = page ?: tab
-    val overlay = claim != null || buildEdit != null
+    // a build edited in place on the Droid screen is part of that screen, not a sheet over the app
+    val sheet = buildEdit?.takeUnless { it.inPlace }
+    val overlay = claim != null || sheet != null
 
     // Back: out of a page, then to the droid, then out of the app.
     BackHandler(enabled = !overlay && page == null && tab != Dest.Droid) { tab = Dest.Droid }
     BackHandler(enabled = !overlay && page != null) { page = null }
-    BackHandler(enabled = claim == null && buildEdit != null) { vm.editBuildCancel() }
+    BackHandler(enabled = claim == null && (sheet != null || (buildEdit != null && shown == Dest.Droid))) { vm.editBuildCancel() }
     BackHandler(enabled = claim != null) { vm.claimBack() }
 
     val claimOrAsk = { if (permissionsOk) vm.beginClaim() else requestPermissions() }
@@ -117,7 +119,7 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, start: Dest? = null, request
     CompositionLocalProvider(LocalPartArt provides partArt.takeIf { !it.isEmpty }, LocalBackdrop provides backdrop) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Batuu.Stone).grit().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val c = claim
-            val e = buildEdit
+            val e = sheet
             if (c != null) {
                 ClaimRoute(vm, c)
                 return@BoxWithConstraints

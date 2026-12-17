@@ -384,8 +384,21 @@ class DroidTabTest : UiHarness() {
         // and the same three keys as on Drive sit under it
         rule.onNodeWithContentDescription("Center dome").performScrollTo().performClick(); idle()
         assertTrue(link.has(Frames.centerHead()))
+        // the build is edited right here: the parts take the keys' place, and the rest of the app stays put
         tapFirst("Fill in its build")
-        assertNotNull(vm.buildEdit.value)
+        assertTrue(vm.buildEdit.value!!.inPlace)
+        rule.onNodeWithText("Build sheet").assertDoesNotExist()
+        rule.onNodeWithText("Sounds").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Center dome").assertDoesNotExist()
+        tapFirst("C")
+        rule.onNodeWithText("Save build").performClick(); idle()
+        assertNull(vm.buildEdit.value)
+        assertEquals(io.droidremote.roster.DroidLine.C, vm.roster.value.active!!.build!!.line)
+        rule.onNodeWithContentDescription("Center dome").assertExists()
+        // and Cancel leaves it as it was
+        tapFirst("Edit build"); tapFirst("BB")
+        rule.onNodeWithText("Cancel").performClick(); idle()
+        assertEquals(io.droidremote.roster.DroidLine.C, vm.roster.value.active!!.build!!.line)
     }
 
     @Test fun shareFromTheDroidScreen() {
