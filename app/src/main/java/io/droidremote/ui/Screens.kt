@@ -1239,7 +1239,7 @@ private fun SetupTab(vm: DroidViewModel) {
                 "A, B, X, Y" to "Chatter, scared, resistance, happy",
                 "L1" to "Stop everything",
                 "R1" to "Center dome",
-                "D-pad" to "Volume up and down, next track, alert",
+                "D-pad" to "Volume up and down, next track, alert; in Buttons mode it drives",
                 "Start, Select" to "Run the routine open in Edit, stop it",
             ).forEach { (k, v) ->
                 Row(Modifier.padding(vertical = 3.dp)) {

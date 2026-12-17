@@ -648,11 +648,22 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
     val pads: StateFlow<Set<Pad>> = _pads
     private val domeKeys = mutableSetOf<Int>()
 
-    /** A direction key went down or up. Two at once arc (forward and left); opposite keys cancel. */
+    @Volatile private var padStickX = 0f
+    @Volatile private var padStickY = 0f
+
+    /**
+     * A direction key went down or up, on screen or on a gamepad's D-pad. Two at once arc (forward and left);
+     * opposite keys cancel. While one's held it drives; with none, a gamepad's left stick does.
+     */
     fun holdPad(pad: Pad, down: Boolean) {
-        val now = _pads.updateAndGet { if (down) it + pad else it - pad }
+        _pads.updateAndGet { if (down) it + pad else it - pad }
+        buttonDrive()
+    }
+
+    private fun buttonDrive() {
+        val now = _pads.value
         fun k(p: Pad) = if (p in now) 1f else 0f
-        setArcade(k(Pad.RIGHT) - k(Pad.LEFT), k(Pad.FORWARD) - k(Pad.BACK))
+        if (now.isEmpty()) setArcade(padStickX, padStickY) else setArcade(k(Pad.RIGHT) - k(Pad.LEFT), k(Pad.FORWARD) - k(Pad.BACK))
     }
 
     /** A dome key went down or up: -1 turns it left, 1 right. */
@@ -839,6 +850,8 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
     private suspend fun stopAllNow() {
         manualLeft = 0f; manualRight = 0f; manualDome = 0f
         splitThrottle = 0f; splitTurn = 0f; stickX = 0f; stickY = 0f
+        // forget held keys too: a key let go while the app was away never sends its release
+        _pads.value = emptySet(); domeKeys.clear(); padStickX = 0f; padStickY = 0f
         routineLeft = 0; routineRight = 0; routineDome = 0
         if (link.state.value != LinkState.READY) return
         for (m in listOf(Motor.LEFT, Motor.RIGHT, Motor.HEAD)) for (d in Direction.entries) {
@@ -1139,7 +1152,9 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     fun onGamepadSticks(lx: Float, ly: Float, rx: Float, ry: Float) {
         when (_settings.value.mix) {
-            MixMode.ARCADE, MixMode.BUTTONS -> { setArcade(lx, -ly); setDome(rx) }
+            MixMode.ARCADE -> { setArcade(lx, -ly); setDome(rx) }
+            // the D-pad's keys come through holdPad; the stick mustn't wipe them out on every motion event
+            MixMode.BUTTONS -> { padStickX = lx; padStickY = -ly; buttonDrive(); setDome(rx) }
             MixMode.SPLIT -> setSplit(-ly, rx)
             MixMode.TANK -> setTank(-ly, -ry)
         }

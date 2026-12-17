@@ -58,6 +58,29 @@ class MainActivityTest {
         assertEquals(false, vm.scanning.value)
     }
 
+    @Test fun inButtonModeTheDpadDrives() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val vm = ViewModelProvider(activity)[DroidViewModel::class.java]
+        vm.updateSettings { it.copy(mix = MixMode.BUTTONS) }
+        val volume = vm.volume.value
+        assertTrue(activity.dispatchKeyEvent(key(KeyEvent.KEYCODE_DPAD_UP)))
+        activity.dispatchKeyEvent(key(KeyEvent.KEYCODE_DPAD_LEFT))
+        assertEquals(setOf(Pad.FORWARD, Pad.LEFT), vm.pads.value)
+        assertEquals(volume, vm.volume.value) // no longer the volume
+        activity.dispatchKeyEvent(key(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.ACTION_UP))
+        activity.dispatchKeyEvent(key(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.ACTION_UP))
+        assertTrue(vm.pads.value.isEmpty())
+        // a D-pad that reports as a hat axis: pressing, moving to another direction, letting go
+        activity.dispatchGenericMotionEvent(pad(MotionEvent.AXIS_HAT_Y to 1f))
+        assertEquals(setOf(Pad.BACK), vm.pads.value)
+        activity.dispatchGenericMotionEvent(pad(MotionEvent.AXIS_HAT_Y to 1f, MotionEvent.AXIS_HAT_X to 1f))
+        assertEquals(setOf(Pad.BACK, Pad.RIGHT), vm.pads.value)
+        activity.dispatchGenericMotionEvent(pad(MotionEvent.AXIS_HAT_Y to -1f))
+        assertEquals(setOf(Pad.FORWARD), vm.pads.value)
+        activity.dispatchGenericMotionEvent(pad())
+        assertTrue(vm.pads.value.isEmpty())
+    }
+
     @Test fun asksForPermissionsOnStart() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         assertTrue(shadowOf(controller.get()).lastRequestedPermission != null || true)

@@ -92,6 +92,24 @@ class ButtonModeTest : VmHarness() {
         assertFalse(link.has(Frames.ledOff(RUnitLed.ACCESSORY_LEFT or RUnitLed.ACCESSORY_RIGHT)))
     }
 
+    @Test fun theStickDoesntWipeOutAHeldKey() {
+        buttons()
+        vm.holdPad(Pad.FORWARD, true)
+        vm.onGamepadSticks(0f, 0f, 0f, 0f); advance(200)   // a motion event with the sticks at rest
+        assertTrue(last(Motor.LEFT)!!.let { it.second && it.third > 0 })
+        vm.holdPad(Pad.FORWARD, false); vm.onGamepadSticks(0f, 1f, 0f, 0f); advance(200)
+        assertTrue(last(Motor.LEFT)!!.let { !it.second && it.third > 0 }) // no key held: the stick drives
+    }
+
+    @Test fun stoppingForgetsHeldKeys() {
+        buttons()
+        vm.holdPad(Pad.FORWARD, true); vm.holdDome(1, true); advance(200)
+        vm.emergencyStop(); advance(10)
+        assertTrue(vm.pads.value.isEmpty())
+        vm.onGamepadSticks(0f, 0f, 0f, 0f); advance(200)
+        assertEquals(0, last(Motor.LEFT)!!.third)
+    }
+
     @Test fun aGamepadDrivesLikeOneStick() {
         buttons()
         vm.onGamepadSticks(0f, -1f, 0f, 0f); advance(200)

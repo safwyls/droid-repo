@@ -61,7 +61,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## Tests
 
-`./gradlew testDebugUnitTest` runs 237 tests on the JVM. They check every frame byte-for-byte against the reference implementations, the roster, build sheet and part drawings, and the view model against a fake droid that records each frame it's sent (`FakeHardware` swaps in for Bluetooth). Robolectric runs every screen, the claim flow, the GATT link against mocked Bluetooth objects, and the activity's gamepad handling.
+`./gradlew testDebugUnitTest` runs 240 tests on the JVM. They check every frame byte-for-byte against the reference implementations, the roster, build sheet and part drawings, and the view model against a fake droid that records each frame it's sent (`FakeHardware` swaps in for Bluetooth). Robolectric runs every screen, the claim flow, the GATT link against mocked Bluetooth objects, and the activity's gamepad handling.
 
 `./gradlew koverHtmlReportDebug` writes a coverage report to `app/build/reports/kover/htmlDebug`. CI runs `koverVerifyDebug`, which fails the build below 80% of lines; it's at 90%.
 
@@ -224,7 +224,7 @@ Accessory LEDs (mask 8/16) are in the accessory port and need the jet or blaster
 
 ## Gamepad
 
-Left stick drives (one stick). Right stick X turns the dome. In split mode the left stick's Y is forward/back, the right stick's X steers, and the triggers turn the dome. In tank mode the sticks are wheels and the triggers turn the dome. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume, Start runs the routine open in Edit, saved or not, and Select stops it.
+Left stick drives (one stick). Right stick X turns the dome. In split mode the left stick's Y is forward/back, the right stick's X steers, and the triggers turn the dome. In tank mode the sticks are wheels and the triggers turn the dome. In Buttons mode the D-pad is the remote's direction keys: hold it to drive at the remote's fixed speeds (two directions at once arc), and the left stick drives while it's let go. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume (except in Buttons mode), Start runs the routine open in Edit, saved or not, and Select stops it.
 
 ## Next steps
 

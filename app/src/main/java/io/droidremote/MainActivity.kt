@@ -87,8 +87,8 @@ class MainActivity : ComponentActivity() {
             // D-pads that report as a hat axis instead of key events
             val hx = ev.getAxisValue(MotionEvent.AXIS_HAT_X).let { if (it > 0.5f) 1 else if (it < -0.5f) -1 else 0 }
             val hy = ev.getAxisValue(MotionEvent.AXIS_HAT_Y).let { if (it > 0.5f) 1 else if (it < -0.5f) -1 else 0 }
-            if (hx != hatX) { hatX = hx; if (hx == -1) pad(KeyEvent.KEYCODE_DPAD_LEFT); if (hx == 1) pad(KeyEvent.KEYCODE_DPAD_RIGHT) }
-            if (hy != hatY) { hatY = hy; if (hy == -1) pad(KeyEvent.KEYCODE_DPAD_UP); if (hy == 1) pad(KeyEvent.KEYCODE_DPAD_DOWN) }
+            if (hx != hatX) { hat(hatX, hx, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT); hatX = hx }
+            if (hy != hatY) { hat(hatY, hy, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN); hatY = hy }
             return true
         }
         return super.dispatchGenericMotionEvent(ev)
@@ -99,11 +99,33 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (isPad(event.source) && (KeyEvent.isGamepadButton(event.keyCode) || event.keyCode in DPAD_KEYS)) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) pad(event.keyCode)
+            val drives = event.keyCode in DPAD_KEYS && vm.settings.value.mix == MixMode.BUTTONS
+            when {
+                // in button mode the D-pad is the remote's direction keys: held, not tapped
+                drives && event.action == KeyEvent.ACTION_UP -> dpad(event.keyCode, false)
+                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> if (drives) dpad(event.keyCode, true) else pad(event.keyCode)
+            }
             return true
         }
         return super.dispatchKeyEvent(event)
     }
+
+    /** A hat axis moved from [old] to [new] (-1, 0 or 1): the key it left goes up, the one it reached goes down. */
+    private fun hat(old: Int, new: Int, negKey: Int, posKey: Int) {
+        val drives = vm.settings.value.mix == MixMode.BUTTONS
+        if (drives && old != 0) dpad(if (old < 0) negKey else posKey, false)
+        if (new != 0) if (drives) dpad(if (new < 0) negKey else posKey, true) else pad(if (new < 0) negKey else posKey)
+    }
+
+    private fun dpad(keyCode: Int, down: Boolean) = vm.holdPad(
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> Pad.FORWARD
+            KeyEvent.KEYCODE_DPAD_DOWN -> Pad.BACK
+            KeyEvent.KEYCODE_DPAD_LEFT -> Pad.LEFT
+            else -> Pad.RIGHT
+        },
+        down,
+    )
 
     private fun pad(keyCode: Int) {
         when (keyCode) {
