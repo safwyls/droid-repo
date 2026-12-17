@@ -1,6 +1,6 @@
 # Droid Repo (POC)
 
-![Drive, Droids and Beacons screens](docs/screens.png)
+![Drive, Routines and Workshop screens](docs/screens.png)
 
 An Android controller for Galaxy's Edge Droid Depot droids, built on community reverse engineering. Kotlin + Jetpack Compose, minSdk 31, no network access, no accounts.
 
@@ -34,7 +34,7 @@ Grab the APK from the latest [release](../../releases) or the build artifacts on
 | `KEY_ALIAS` | `droidrepo` |
 | `KEY_PASSWORD` | key password |
 
-To publish a release, either push a `v*` tag or run the Build workflow by hand (Actions → Build → Run workflow) with a release tag such as `v0.8.2`. Both build, sign and attach the APK to a GitHub release. A manual run creates the tag on the commit it built.
+To publish a release, either push a `v*` tag or run the Build workflow by hand (Actions → Build → Run workflow) with a release tag such as `v0.9.0`. Both build, sign and attach the APK to a GitHub release. A manual run creates the tag on the commit it built.
 
 ## Using it
 
@@ -118,7 +118,7 @@ R, C and A-LT parts fit each other, so any dome, body and leg set can go on any 
 
 The catalog and its colors follow Bobby Sussman's *Droid Parts, series R, C & A-LT* chart (v1.0, [Galaxy's Edge Explorers](https://galaxysedgeexplorers.com)). The part drawings are Sam's own (see Part art below), not traces of the chart. Droid Depot keeps changing its range, so every slot also has **Paint your own**: pick the shape, then main and trim colors from 15 swatches. BB heads and spheres are each drawn in their own colors, so they're picked whole.
 
-![Drawn droids, the build step and the Lights tab](docs/build.png)
+![Your droids, the build step and the Lights screen](docs/build.png)
 
 When a droid has no build sheet yet, the Lights tab draws a guess from its personality chip. The default chips name their line (R-Series, BB-Series, C1-Series, A-LT Unit). Color chips fit both R and BB units, so for those the guess is an R-unit.
 
