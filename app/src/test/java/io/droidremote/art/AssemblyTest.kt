@@ -64,6 +64,33 @@ class AssemblyTest {
         assertNotNull(clear.pieces.firstOrNull { it.item.second === marks["dome-alt-clear"] })
     }
 
+    @Test fun jetsAndBlastersPlugIntoTheLeg() {
+        for ((acc, key, name) in listOf(Triple(Accessory.JETS, ArtKey.JET, "jet"), Triple(Accessory.BLASTERS, ArtKey.BLASTER, "blaster"))) {
+            val s = scene(DroidBuild().toggle(acc))
+            val leg = s.pieces.first { it.key == ArtKey.LEG_R && !it.mirror }
+            val edge = leg.place(marks["r-leg"]!!.mount("acc")).left
+            val piece = s.pieces.first { it.key == key && !it.mirror }
+            // the plug goes in whole: it starts at the leg's outer edge and ends inside the leg
+            val plug = marks[name]!!.mount("leg")
+            assertTrue("$name plug has a length", plug.width >= 10f)
+            assertEquals(edge, plug.left + piece.dx, 0.5f)
+            assertTrue(piece.place(plug).right > edge + plug.width * 0.8f)
+            // the leg is drawn over it, so the plug doesn't show
+            assertTrue(s.pieces.indexOf(piece) < s.pieces.indexOf(leg))
+            // it leans in at the top: turned about the plug, the top of the drawing ends nearer the leg than its foot
+            assertEquals(Assembly.ACC_LEAN, piece.turn, 0f)
+            assertEquals(edge, piece.pivot.x, 0.5f)
+            val upright = piece.copy(turn = 0f).rect(marks[name]!!)
+            assertTrue(piece.rect(marks[name]!!).left < upright.left)
+            // the right one mirrors it
+            val other = s.pieces.first { it.key == key && it.mirror }
+            assertEquals(-piece.rect(marks[name]!!).left, other.rect(marks[name]!!).right, 0.01f)
+        }
+        // an unturned piece lands exactly where it's shifted to
+        val plain = Placed("x", ArtKey.JET, null, "", 10f, 20f)
+        assertEquals(androidx.compose.ui.geometry.Rect(10f, 20f, 14f, 26f), plain.place(androidx.compose.ui.geometry.Rect(0f, 0f, 4f, 6f)))
+    }
+
     @Test fun accessoriesOnlyWhenFitted() {
         val plain = scene(DroidBuild())
         assertNull(plain.accLeft)

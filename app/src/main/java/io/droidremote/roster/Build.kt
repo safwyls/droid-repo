@@ -52,12 +52,24 @@ enum class CenterStyle(val label: String) { LEG("Leg"), WHEEL("Wheel"), NONE("No
  * [colors] lists the colours the part comes in, first is the default; empty means it has one look.
  * [lights] marks attachments wired to the accessory port.
  */
-enum class Accessory(val label: String, val lights: Boolean = false, val astromechOnly: Boolean = true, val colors: List<String> = emptyList()) {
+enum class Accessory(
+    val label: String,
+    val lights: Boolean = false,
+    val astromechOnly: Boolean = true,
+    val colors: List<String> = emptyList(),
+    /** The class its shapes carry in a body drawing; piece n of [pieces] carries "[cls]-n", counted from 1. */
+    val cls: String? = null,
+    /** The separate pieces it's made of, each of which can be a different colour. */
+    val pieces: List<String> = emptyList(),
+) {
     JETS("Jet attachments", lights = true),
     BLASTERS("Blaster attachments", lights = true),
-    DETAIL("Body detail pieces", colors = listOf("red", "blue", "black")),
-    PANELS("Accessory panels", colors = listOf("silver", "gold", "rosegold", "teal", "blue", "yellow", "purple")),
-    STRIPS("A-LT accent strips", colors = listOf("red", "gray")),
+    DETAIL("Body detail pieces", colors = listOf("red", "blue", "black"), cls = "detail", pieces = listOf("Upper piece", "Lower piece")),
+    PANELS(
+        "Accessory panels", colors = listOf("silver", "gold", "rosegold", "teal", "blue", "yellow", "purple"), cls = "panels",
+        pieces = listOf("Left, tall", "Left, small", "Inner left", "Center", "Right"),
+    ),
+    STRIPS("A-LT accent strips", colors = listOf("red", "gray"), cls = "strips"),
     ARMS("C dome arms", colors = listOf("gray", "orange")),
     ANTENNA("C dome antenna"),
     EXTENDER("Body extender"),
@@ -95,10 +107,16 @@ object PartColors {
         Swatch("clear", "Clear", 0xFFBFD4D8, clear = true),
     )
     private val byId = ALL.associateBy { it.id }
+    private val HEX = Regex("#[0-9A-F]{6}")
+
+    /** A colour mixed by hand is its own id: "#RRGGBB". */
+    fun custom(id: String) = HEX.matches(id)
+    fun custom(rgb: Int): String = "#%06X".format(rgb and 0xFFFFFF)
 
     /** Unknown ids fall back to white so an old or edited roster never breaks the drawing. */
-    operator fun get(id: String): Swatch = byId[id] ?: ALL.first()
-    fun known(id: String) = id in byId
+    operator fun get(id: String): Swatch = byId[id]
+        ?: if (custom(id)) Swatch(id, "Custom", 0xFF000000 or id.drop(1).toLong(16)) else ALL.first()
+    fun known(id: String) = id in byId || custom(id)
 }
 
 /** Main colour and trim (stripes, panel detail) for one part. */
@@ -123,15 +141,25 @@ data class DroidBuild(
     val accessories: Set<Accessory> = emptySet(),
     /** Colour of each fitted accessory that comes in more than one. */
     val accents: Map<Accessory, String> = emptyMap(),
+    /** Pieces of an accessory painted differently from the rest of it, by class: "detail-2" to "blue". */
+    val pieceColors: Map<String, String> = emptyMap(),
     /** Tools on an R body's front panels. */
     val tools: Set<RTool> = emptySet(),
 ) {
-    fun accent(a: Accessory): String = accents[a]?.takeIf { it in a.colors } ?: a.colors.firstOrNull() ?: "gray"
+    /** An accessory takes the colours it's sold in, or one mixed by hand. */
+    fun accent(a: Accessory): String = accents[a]?.takeIf { it in a.colors || PartColors.custom(it) } ?: a.colors.firstOrNull() ?: "gray"
+
+    /** Colour of piece [n] (from 1) of an accessory: its own if it has one, else the accessory's. */
+    fun pieceColor(a: Accessory, n: Int): String = pieceColors["${a.cls}-$n"]?.takeIf(PartColors::known) ?: accent(a)
+    fun withPieceColor(a: Accessory, n: Int, color: String) = copy(pieceColors = pieceColors + ("${a.cls}-$n" to color))
+    /** True when some piece of [a] differs from the rest. */
+    fun mixed(a: Accessory) = a.pieces.indices.any { pieceColor(a, it + 1) != accent(a) }
 
     /** A new line starts from that line's stock parts; accessories that still fit stay on. */
     fun withLine(l: DroidLine): DroidBuild = defaultFor(l).copy(
         accessories = if (l.astromech) accessories else accessories.filterNot { it.astromechOnly }.toSet(),
         accents = accents,
+        pieceColors = pieceColors,
         tools = if (l.astromech) tools else emptySet(),
     )
 
@@ -142,7 +170,9 @@ data class DroidBuild(
         a in PORT -> accessories - PORT + a
         else -> accessories + a
     })
-    fun withAccent(a: Accessory, color: String) = copy(accents = accents + (a to color))
+    /** One colour for the whole accessory: its pieces all take it. */
+    fun withAccent(a: Accessory, color: String) =
+        copy(accents = accents + (a to color), pieceColors = pieceColors.filterKeys { !it.startsWith("${a.cls}-") })
 
     companion object {
         fun defaultFor(l: DroidLine): DroidBuild = when (l) {
@@ -286,6 +316,7 @@ object BuildCodec {
         put("center", paint(b.center))
         put("accessories", JSONArray().apply { b.accessories.sortedBy { it.ordinal }.forEach { put(it.name) } })
         put("accents", JSONObject().apply { b.accents.toSortedMap(compareBy { it.ordinal }).forEach { (a, c) -> put(a.name, c) } })
+        if (b.pieceColors.isNotEmpty()) put("pieces", JSONObject().apply { b.pieceColors.toSortedMap().forEach { (k, c) -> put(k, c) } })
         put("tools", JSONArray().apply { b.tools.sortedBy { it.ordinal }.forEach { put(it.name) } })
     }
 
@@ -300,8 +331,15 @@ object BuildCodec {
         val bodyStyle = enumOr(o.optString("bodyStyle"), d.bodyStyle).takeIf { fits(it.bb) }
         val accents = buildMap {
             o.optJSONObject("accents")?.let { a ->
-                a.keys().forEach { k -> val acc = Accessory.entries.firstOrNull { it.name == k }; val c = a.optString(k); if (acc != null && c in acc.colors) put(acc, c) }
+                a.keys().forEach { k ->
+                    val acc = Accessory.entries.firstOrNull { it.name == k }; val c = a.optString(k)
+                    if (acc != null && (c in acc.colors || PartColors.custom(c))) put(acc, c)
+                }
             }
+        }
+        val pieceKeys = Accessory.entries.flatMap { a -> a.pieces.indices.map { "${a.cls}-${it + 1}" } }
+        val pieces = buildMap {
+            o.optJSONObject("pieces")?.let { p -> p.keys().forEach { k -> val c = p.optString(k); if (k in pieceKeys && PartColors.known(c)) put(k, c) } }
         }
         return DroidBuild(
             line = line,
@@ -319,6 +357,7 @@ object BuildCodec {
                     .let { s -> if (s.containsAll(DroidBuild.PORT)) s - Accessory.BLASTERS else s }
             } ?: emptySet(),
             accents = accents,
+            pieceColors = pieces,
             tools = o.optJSONArray("tools")?.let { arr ->
                 (0 until arr.length()).mapNotNull { i -> RTool.entries.firstOrNull { it.name == arr.optString(i) } }.toSet()
             } ?: emptySet(),

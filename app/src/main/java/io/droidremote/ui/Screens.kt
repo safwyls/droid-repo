@@ -216,7 +216,7 @@ internal fun DroidsScreen(vm: DroidViewModel, permissionsOk: Boolean, requestPer
 }
 
 /** "C-series, Blue chip, Resistance": the line from the build sheet, the chip only when it isn't the line's own. */
-private fun droidKind(d: SavedDroid): String {
+internal fun droidKind(d: SavedDroid): String {
     val lineOfChip = DroidLine.fromPersonality(d.personality)
     val chip = PERSONALITIES[d.personality]
     return listOfNotNull(
@@ -231,439 +231,6 @@ private fun affiliationName(a: Int) = when (a) {
     in 4..7 -> "Resistance"
     in 8..11 -> "First Order"
     else -> "Unaligned"
-}
-
-// ---------------------------------------------------------------- Drive
-
-@Composable
-internal fun DriveScreen(vm: DroidViewModel, onTune: () -> Unit, onClaim: () -> Unit) {
-    val settings by vm.settings.collectAsState()
-    val mix = settings.mix
-    val domeStick = mix.domeOnOwnStick
-    val roster by vm.roster.collectAsState()
-    val parked = roster.active?.parked == true
-    if (roster.droids.isEmpty()) {
-        // nothing to drive yet: say so, with the one thing to do about it
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("No droids yet", style = MaterialTheme.typography.headlineSmall, color = Batuu.Canvas)
-            Spacer(Modifier.height(8.dp))
-            Hint("Claim one to start driving: the scanner finds it, you fit a restraining bolt, and it joins your lot.", Modifier.widthIn(max = 360.dp))
-            Spacer(Modifier.height(18.dp))
-            PlateButton("Claim a droid", onClaim, Modifier.widthIn(min = 220.dp), tone = Tone.Ochre, style = MaterialTheme.typography.titleLarge, center = true)
-        }
-        return
-    }
-    // the rings on the drive sticks show where they start to drive; the dome stick keeps the plain deadzone
-    val dz = DriveMix.shownDeadzone(settings.deadzone, settings.digitalDrive)
-    val domeDz = settings.deadzone
-    BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
-        val landscape = maxWidth > maxHeight
-        val left: @Composable (Modifier) -> Unit = { m ->
-            when (mix) {
-                MixMode.ARCADE -> LabeledDial(m, "Drive", landscape) { dm -> Joystick(dm, StickAxes.BOTH, "Drive", dz, parked) { x, y -> vm.setArcade(x, y) } }
-                MixMode.SPLIT -> LabeledDial(m, "Forward / back", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Forward and back", dz, parked) { _, y -> vm.setSplit(y, null) } }
-                MixMode.TANK -> LabeledDial(m, "Left wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Left wheel", dz, parked) { _, y -> vm.setTank(y, null) } }
-                MixMode.BUTTONS -> LabeledDial(m, "Drive", landscape) { dm -> DirectionKeys(dm, vm, parked) }
-            }
-        }
-        val right: @Composable (Modifier) -> Unit = { m ->
-            when (mix) {
-                MixMode.ARCADE -> LabeledDial(m, "Dome", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Dome", domeDz) { x, _ -> vm.setDome(x) } }
-                MixMode.SPLIT -> LabeledDial(m, "Steer", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Steer", dz, parked) { x, _ -> vm.setSplit(null, x) } }
-                MixMode.TANK -> LabeledDial(m, "Right wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Right wheel", dz, parked) { _, y -> vm.setTank(null, y) } }
-                MixMode.BUTTONS -> LabeledDial(m, "Dome and accessory", landscape) { dm -> RemoteKeys(dm, vm) }
-            }
-        }
-        if (landscape) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                left(Modifier.weight(1f))
-                DriveControls(vm, Modifier.weight(1.1f).fillMaxHeight().padding(horizontal = 14.dp), domeStick, onTune)
-                right(Modifier.weight(1f))
-            }
-        } else if (domeStick) {
-            // Portrait, split or tank: the dome stick lives in the controls, so they fill the top and the drive sticks sit at the bottom.
-            Column(Modifier.fillMaxSize()) {
-                DriveControls(vm, Modifier.weight(1f).fillMaxWidth(), domeStick, onTune)
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                    left(Modifier.weight(1f))
-                    Spacer(Modifier.width(14.dp))
-                    right(Modifier.weight(1f))
-                }
-            }
-        } else {
-            // Portrait, one stick: sticks right under the controls, spare room below. The sticks are measured
-            // first, so on a short screen the controls scroll rather than push them off.
-            Column(Modifier.fillMaxSize()) {
-                DriveControls(vm, Modifier.weight(1f, fill = false).fillMaxWidth(), domeStick, onTune)
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                    left(Modifier.weight(1f))
-                    Spacer(Modifier.width(14.dp))
-                    right(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-/**
- * Button mode's drive keys, a cross like the remote's: hold one to drive, two at once to arc (forward and
- * left). They drive at the remote's fixed speeds. Parked, they stay but the wheels don't turn.
- */
-@Composable
-internal fun DirectionKeys(modifier: Modifier, vm: DroidViewModel, parked: Boolean) {
-    val pads by vm.pads.collectAsState()
-    BoxWithConstraints(modifier.aspectRatio(1f)) {
-        val cell = minOf(maxWidth, maxHeight) / 3
-        val gap = 4.dp
-        @Composable
-        fun key(p: Pad, symbol: String, name: String, col: Int, row: Int) = HoldPlate(
-            symbol, p in pads,
-            Modifier.offset(cell * col, cell * row).size(cell).padding(gap),
-            keyHeight = cell - gap * 2,
-            description = if (parked) "$name, locked while parked" else name,
-            onPress = { vm.holdPad(p, true) }, onRelease = { vm.holdPad(p, false) },
-        )
-        key(Pad.FORWARD, "▲", "Forward", 1, 0)
-        key(Pad.LEFT, "◀", "Turn left", 0, 1)
-        key(Pad.RIGHT, "▶", "Turn right", 2, 1)
-        key(Pad.BACK, "▼", "Back", 1, 2)
-        Box(Modifier.offset(cell, cell).size(cell), contentAlignment = Alignment.Center) {
-            if (parked) Text("Parked", style = MaterialTheme.typography.labelMedium, color = Batuu.OxideHi)
-            else Lamp(pads.isNotEmpty(), Batuu.Ochre, 10.dp)
-        }
-    }
-}
-
-/** Button mode's other keys, like the remote's: turn the dome while held, play a sound, fire the accessory. */
-@Composable
-internal fun RemoteKeys(modifier: Modifier, vm: DroidViewModel) {
-    val roster by vm.roster.collectAsState()
-    val group = remember(roster) { vm.accessoryGroup() }
-    var domeHeld by remember { mutableStateOf(0) }
-    Column(modifier.aspectRatio(1f), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HoldPlate(
-                "◀ Dome", domeHeld < 0, Modifier.weight(1f), keyHeight = 64.dp, description = "Turn dome left",
-                onPress = { domeHeld = -1; vm.holdDome(-1, true) }, onRelease = { domeHeld = 0; vm.holdDome(-1, false) },
-            )
-            HoldPlate(
-                "Dome ▶", domeHeld > 0, Modifier.weight(1f), keyHeight = 64.dp, description = "Turn dome right",
-                onPress = { domeHeld = 1; vm.holdDome(1, true) }, onRelease = { domeHeld = 0; vm.holdDome(1, false) },
-            )
-        }
-        PlateButton("Sound", { vm.playRandom(1) }, Modifier.fillMaxWidth(), center = true)
-        PlateButton(
-            when (group) { 12 -> "Fire jets"; 11 -> "Fire blasters"; else -> "No accessory" },
-            vm::fireAccessory, Modifier.fillMaxWidth(), tone = Tone.Ochre, enabled = group != null, center = true,
-        )
-    }
-}
-
-@Composable
-private fun LabeledDial(modifier: Modifier, label: String, landscape: Boolean, dial: @Composable (Modifier) -> Unit) {
-    if (landscape) {
-        // Height is the scarce dimension sideways: size the dial to it.
-        Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                dial(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true))
-            }
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
-        }
-    } else {
-        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-            dial(Modifier.fillMaxWidth())
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DriveControls(vm: DroidViewModel, modifier: Modifier, domeStick: Boolean, onTune: () -> Unit) {
-    val settings by vm.settings.collectAsState()
-    val routine by vm.routineRunning.collectAsState()
-    Column(modifier.verticalScroll(rememberScrollState())) {
-        val roster by vm.roster.collectAsState()
-        val active = roster.active
-        val parked = active?.parked == true
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StopPlate(if (routine != null) "Stop $routine" else "Stop", { vm.emergencyStop() }, Modifier.weight(1f))
-            if (active != null) {
-                Spacer(Modifier.width(10.dp))
-                Lamp(parked, Batuu.Ochre, 8.dp, Modifier.padding(bottom = 6.dp))
-                Spacer(Modifier.width(6.dp))
-                KeyCap(
-                    { vm.setParked(!parked) },
-                    Modifier.semantics { stateDescription = if (parked) "on" else "off" },
-                    tone = Tone.Metal, latched = parked, role = Role.Switch, contentAlignment = Alignment.Center, minHeight = 64.dp,
-                ) {
-                    Text("Parked", style = MaterialTheme.typography.labelLarge, color = if (parked) Batuu.Canvas else Batuu.Dust)
-                }
-            }
-        }
-        if (parked) Hint("Wheels locked so it stays put. The dome, sounds and lights still work.", Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(6.dp))
-        if (domeStick) {
-            Text("Dome", style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
-            Joystick(Modifier.widthIn(max = 150.dp).align(Alignment.CenterHorizontally), StickAxes.X_ONLY, "Dome", settings.deadzone) { x, _ ->
-                vm.setDome(x)
-            }
-        }
-        Gauge("Top speed", settings.maxPower, 0f..1f, "${(settings.maxPower * 100).roundToInt()}%") { v ->
-            vm.updateSettings { it.copy(maxPower = v) }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlateButton("Center dome", { vm.centerDome() })
-            PlateButton("Chatter", { vm.playRandom(1) }, tone = Tone.Bone)
-            PlateButton("Happy", { vm.playRandom(2) }, tone = Tone.Bone)
-            PlateButton("Scared", { vm.playRandom(7) }, tone = Tone.Bone)
-            PlateButton("Alert", { vm.playRandom(5) }, tone = Tone.Bone)
-        }
-        Spacer(Modifier.height(10.dp))
-        // The way the sticks drive is one key that drops a list, and the rest of their tuning is a page away.
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Dropdown(
-                listOf(DropdownSection(null, MixMode.entries.map { it to mixLabel(it) })),
-                settings.mix, { m -> vm.updateSettings { it.copy(mix = m) } }, Modifier.weight(1f), label = "Drive mode",
-            )
-            KeyCap(onTune, Modifier.semantics { contentDescription = "Stick settings" }, contentAlignment = Alignment.Center) {
-                GlyphIcon(Glyph.Tune, tint = Batuu.Canvas)
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- Sounds
-
-@Composable
-internal fun SoundScreen(vm: DroidViewModel) {
-    val volume by vm.volume.collectAsState()
-    val silent by vm.silentTracks.collectAsState()
-    val roster by vm.roster.collectAsState()
-    val chip = roster.active?.personality
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        item {
-            Gauge("Volume", volume.toFloat(), 0f..31f, "$volume", steps = 30) { vm.setVolume(it.roundToInt()) }
-            PlateButton("Next track in the last group played", { vm.cycleTrack() }, Modifier.fillMaxWidth(), center = true)
-            Hint(
-                "Which tracks exist depends on the personality chip. Press and hold one that plays nothing to grey it out for this chip.",
-                Modifier.padding(top = 8.dp, bottom = 4.dp),
-            )
-        }
-        items(AUDIO_GROUPS) { (group, label) ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("$group", Modifier.width(40.dp), style = MaterialTheme.typography.headlineSmall, color = Batuu.Ochre)
-                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = Batuu.Canvas)
-                    PlateButton("Random", { vm.playRandom(group) })
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (1..6).forEach { t ->
-                        val quiet = chip != null && silent.isSilent(chip, group, t)
-                        PlateButton(
-                            "$t", { vm.playTrack(group, t) },
-                            Modifier.weight(1f).semantics { stateDescription = if (quiet) "silent on this chip" else "" },
-                            tone = if (quiet) Tone.Metal else Tone.Bone, center = true, padding = PaddingValues(vertical = 8.dp),
-                            textColor = if (quiet) Batuu.Dust.copy(alpha = 0.6f) else null,
-                            onLongClick = if (chip != null) ({ vm.toggleSilent(group, t) }) else null,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- Lights
-
-/**
- * The drawn droid as a control panel, then the light keys. Upright they stack; sideways the droid takes the
- * left half and the keys scroll beside it.
- */
-@Composable
-internal fun LightsScreen(vm: DroidViewModel) {
-    val on by vm.ledsOn.collectAsState()
-    val roster by vm.roster.collectAsState()
-    val active = roster.active
-    val build = active?.buildOrGuess ?: DroidBuild()
-    val stage: @Composable (Modifier, Modifier) -> Unit = { m, figure ->
-        DroidStage(
-            build, m.plate(Batuu.StoneDeep, 12.dp), figure = figure,
-            description = "Drawing of ${active?.name ?: "the droid"}. Its parts are buttons; use the actions to turn the dome or play a sound.",
-            lit = on,
-        ) { z ->
-            when (z) {
-                DroidZone.DOME_LEFT -> vm.nudgeDome(-1)
-                DroidZone.DOME_RIGHT -> vm.nudgeDome(1)
-                DroidZone.BODY -> vm.playRandom(1)
-                else -> z.ledMask?.let(vm::toggleLed)
-            }
-        }
-    }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth > maxHeight) {
-            Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                stage(Modifier.weight(1f).fillMaxHeight(), Modifier.padding(vertical = 10.dp).fillMaxHeight())
-                Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState())) { LightKeys(vm, build) }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-                stage(Modifier.fillMaxWidth().height(324.dp), Modifier.padding(vertical = 12.dp).height(300.dp))
-                Spacer(Modifier.height(8.dp))
-                LightKeys(vm, build)
-            }
-        }
-    }
-}
-
-/** Under the drawing: the lights you switch every day first, then the once-per-dome check and the probes, folded. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LightKeys(vm: DroidViewModel, build: DroidBuild) {
-    val on by vm.ledsOn.collectAsState()
-    val roster by vm.roster.collectAsState()
-    val active = roster.active
-    val checks by vm.domeLights.collectAsState()
-    val check by vm.lightCheck.collectAsState()
-    val link by vm.linkState.collectAsState()
-    val acc = listOf(RUnitLed.ACCESSORY_LEFT to "Left", RUnitLed.ACCESSORY_RIGHT to "Right")
-    Hint(
-        buildString {
-            append("Tap either side of the dome to turn it, or the body for a sound.")
-            if (Accessory.JETS in build.accessories || Accessory.BLASTERS in build.accessories) append(" Tap the jets or blasters to light them.")
-        },
-    )
-    if (active != null && active.build == null) {
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Hint("This drawing is a guess from its personality chip.", Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            PlateButton("Fill in its build", { vm.editBuild(active.address) })
-        }
-    }
-    Heading("Dome")
-    Spacer(Modifier.height(4.dp))
-    val c = check
-    if (c != null) {
-        LightCheckPanel(c, vm)
-    } else {
-        val dome = build.domeStyle
-        val checked = build.line.astromech && dome in checks
-        // Each light where the check saw it, left to right; lights the dome doesn't show are left off.
-        val spots = if (build.line.astromech) DomeLights.spots(dome, checks) else DOME_LIGHT_BITS.associateWith { LightSpot.MID }
-        val shown = DOME_LIGHT_BITS.filter { spots[it] != LightSpot.NONE }.sortedBy { spots[it]!!.ordinal }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            shown.forEach { bit ->
-                val spot = spots.getValue(bit)
-                // two lights the owner saw in the same spot get their bit number to tell them apart
-                val label = when {
-                    !build.line.astromech -> "Bit $bit"
-                    shown.count { spots[it] == spot } > 1 -> "${spot.label} ($bit)"
-                    else -> spot.label
-                }
-                LampToggle(label, on and bit != 0, Modifier.weight(1f)) { vm.toggleLed(bit) }
-            }
-            repeat(3 - shown.size) { Spacer(Modifier.weight(1f)) }
-        }
-        if (build.line.astromech) {
-            Fold(
-                "Dome light check",
-                if (checked) "Checked on ${dome.label} domes" else "Not checked on ${dome.label} domes yet, so these keys are a guess",
-                Modifier.padding(top = 8.dp),
-            ) {
-                Hint("The check blinks each light on its own and asks where you see it. The answer is kept for every ${dome.label} dome.")
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PlateButton(if (checked) "Check again" else "Check this dome's lights", vm::startLightCheck, enabled = link == LinkState.READY, tone = if (checked) Tone.Metal else Tone.Ochre)
-                    if (checked) PlateButton("Forget", { vm.forgetDomeLights(dome) })
-                }
-                if (link != LinkState.READY) Hint("Connect to run the check.", Modifier.padding(top = 4.dp))
-            }
-        } else {
-            Hint("Which lights a BB's head shows isn't known, so all three bits are here.", Modifier.padding(top = 6.dp))
-        }
-    }
-    Heading("Accessory port")
-    Hint("Only lights with a blaster or thruster plugged in.")
-    Spacer(Modifier.height(6.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        acc.forEach { (mask, label) -> LampToggle(label, on and mask != 0, Modifier.weight(1f)) { vm.toggleLed(mask) } }
-        Spacer(Modifier.weight(1f))
-    }
-    Spacer(Modifier.height(14.dp))
-    SwitchRow("All lights", on and RUnitLed.ALL == RUnitLed.ALL, "Every dome and accessory light") { all ->
-        if (all) vm.toggleLed(RUnitLed.ALL and on.inv()) else if (on != 0) vm.toggleLed(on)
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PlateButton("Auto", { vm.ledsAuto() }, tone = Tone.Ochre)
-        PlateButton("Freeze animation", { vm.allLedsManual() })
-    }
-    Hint("Switching a light takes it out of the droid's own animation. Auto hands them all back.", Modifier.padding(top = 6.dp))
-    Fold("Unmapped bits", "Bits 32, 64 and 128, to try when a light does nothing", Modifier.padding(top = 12.dp)) {
-        Hint("The light map comes from one community library, and not every dome has every light. Try these and watch the droid.")
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(32, 64, 128).forEach { bit -> LampToggle("Bit $bit", on and bit != 0, Modifier.weight(1f)) { vm.toggleLed(bit) } }
-        }
-    }
-}
-
-/** One light at a time: it blinks on the droid, and the owner says where. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun LightCheckPanel(c: LightCheck, vm: DroidViewModel) {
-    Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 10.dp, outline = Batuu.Ochre.copy(alpha = 0.6f)).padding(12.dp)) {
-        if (!c.done) {
-            Text("Light ${c.step + 1} of ${DOME_LIGHT_BITS.size}", style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
-            Text("Where is a light blinking on the dome?", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
-            Hint("Only this one is blinking. Look from the front.")
-            Spacer(Modifier.height(10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(LightSpot.LEFT, LightSpot.MID, LightSpot.RIGHT).forEach { s ->
-                    PlateButton(s.label, { vm.answerLightCheck(s) }, tone = Tone.Bone)
-                }
-                PlateButton("Nothing", { vm.answerLightCheck(LightSpot.NONE) })
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.step > 0) PlateButton("Back", vm::lightCheckBack)
-                PlateButton("Cancel", vm::cancelLightCheck)
-            }
-        } else {
-            Text("What the ${c.dome.label} dome shows", style = MaterialTheme.typography.titleMedium, color = Batuu.Canvas)
-            Spacer(Modifier.height(6.dp))
-            DOME_LIGHT_BITS.forEachIndexed { i, bit ->
-                val spot = c.answers[bit] ?: LightSpot.NONE
-                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Lamp(spot != LightSpot.NONE, Batuu.Ochre, 6.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Light ${i + 1}", Modifier.width(70.dp), style = MaterialTheme.typography.bodyMedium, color = Batuu.Canvas)
-                    Text(if (spot == LightSpot.NONE) "Not visible" else spot.label, style = MaterialTheme.typography.bodyMedium, color = Batuu.Dust)
-                }
-            }
-            Hint("Saving applies to every ${c.dome.label} dome, on any droid.", Modifier.padding(top = 6.dp))
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlateButton("Save", vm::saveLightCheck, tone = Tone.Ochre)
-                PlateButton("Start over", vm::startLightCheck)
-                PlateButton("Cancel", vm::cancelLightCheck)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LampToggle(label: String, lit: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    // The lamp sits beside its key, as on every other latching key in the app.
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Lamp(lit, Batuu.Ochre, 8.dp, Modifier.padding(bottom = 6.dp))
-        Spacer(Modifier.width(6.dp))
-        KeyCap(
-            onClick, Modifier.weight(1f).semantics { stateDescription = if (lit) "on" else "off" },
-            tone = Tone.Metal, latched = lit, role = Role.Switch, contentAlignment = Alignment.Center,
-        ) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = if (lit) Batuu.Canvas else Batuu.Dust, maxLines = 1)
-        }
-    }
 }
 
 // ---------------------------------------------------------------- Routines
@@ -896,23 +463,26 @@ below start power are raised to it.
 internal fun BeaconsScreen(vm: DroidViewModel) {
     var droid by rememberSaveable { mutableStateOf(false) }
     var location by rememberSaveable { mutableIntStateOf(2) }
-    var minutes by rememberSaveable { mutableFloatStateOf(2f) }
-    var rssi by rememberSaveable { mutableFloatStateOf(60f) }
+    // the most forgiving settings to start from: the droid's own shortest gap, and the weakest signal it will take
+    var minutes by rememberSaveable { mutableFloatStateOf(1f) }
+    var rssi by rememberSaveable { mutableFloatStateOf(80f) }
     var personality by rememberSaveable { mutableIntStateOf(0x01) }
     var affiliation by rememberSaveable { mutableIntStateOf(1) }
+    var flags by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-        Hint("Your phone broadcasts like an outpost beacon, and droids nearby react on their own. Try it with the droid disconnected from this app.")
+        Hint("Your phone broadcasts like an outpost beacon, and droids nearby react on their own.")
         Spacer(Modifier.height(10.dp))
         Selector(listOf(false to "Park location", true to "Another droid"), droid, { droid = it })
         Spacer(Modifier.height(12.dp))
         if (!droid) {
             ChoiceGrid(Beacons.LOCATIONS.toList(), location, { location = it }, columns = 2)
-            Gauge("React at most every", minutes, 1f..19f, "${minutes.roundToInt()} min", steps = 17) { minutes = it }
-            Gauge("Only react closer than", rssi, 20f..80f, "-${rssi.roundToInt()} dBm",
-                hint = "Lower numbers mean the droid has to be nearer.") { rssi = it }
+            Gauge("React at most every", minutes, 1f..19f, "${minutes.roundToInt()} min", steps = 17,
+                hint = "A droid won't react more than once a minute, whatever this says.") { minutes = it }
+            Gauge("Ignore a signal weaker than", rssi, 20f..80f, "-${rssi.roundToInt()} dBm",
+                hint = "-80 lets the droid react from across the room; -20 needs the phone almost touching it.") { rssi = it }
             Spacer(Modifier.height(6.dp))
             PlateButton(
-                "Broadcast location", { vm.startLocationBeacon(location, minutes.roundToInt(), rssi.roundToInt()) },
+                "Broadcast location", { vm.startLocationBeacon(location, minutes.roundToInt(), rssi.roundToInt(), flags) },
                 Modifier.fillMaxWidth(), tone = Tone.Ochre, center = true,
             )
         } else {
@@ -922,7 +492,20 @@ internal fun BeaconsScreen(vm: DroidViewModel) {
             Text("Affiliation", Modifier.padding(top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = Batuu.Canvas)
             ChoiceGrid(listOf(1 to "Scoundrel", 5 to "Resistance", 9 to "First Order"), affiliation, { affiliation = it }, columns = 3)
             Spacer(Modifier.height(12.dp))
-            PlateButton("Broadcast droid", { vm.startDroidBeacon(personality, affiliation) }, Modifier.fillMaxWidth(), tone = Tone.Ochre, center = true)
+            PlateButton("Broadcast droid", { vm.startDroidBeacon(personality, affiliation, flags) }, Modifier.fillMaxWidth(), tone = Tone.Ochre, center = true)
+        }
+        Spacer(Modifier.height(12.dp))
+        Fold("If the droid doesn't react", "Things to rule out, and one to try") {
+            Hint(
+                "The bytes this sends match Droid Toolbox's, which droids do react to, so these are what's left. " +
+                    "Hold the phone within a hand of the droid for the first try. Give it a full minute between tries, and switch " +
+                    "to a different location: a droid that has just reacted stays quiet. Nobody has shown whether a droid still " +
+                    "listens for beacons while this app is connected to it, so try it disconnected, with the droid switched on.",
+            )
+            SwitchRow(
+                "Send the flags field too", flags,
+                "Android leaves it out of a beacon; the park's beacons carry it. Switch it, then broadcast again.",
+            ) { flags = it }
         }
         Spacer(Modifier.height(12.dp))
     }

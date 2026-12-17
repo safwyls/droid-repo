@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,7 @@ import io.droidremote.BuildEdit
 import io.droidremote.ClaimUi
 import io.droidremote.DroidViewModel
 import io.droidremote.MixMode
+import io.droidremote.PadBindings
 import io.droidremote.art.Backdrops
 import io.droidremote.ble.LinkState
 
@@ -57,15 +59,17 @@ import io.droidremote.ble.LinkState
  * over one of them, with a back key, from the Workshop menu or from the screen they belong to.
  */
 enum class Dest(val title: String, val glyph: Glyph? = null) {
+    Droid("Droid", Glyph.Droid),
     Drive("Drive", Glyph.Drive),
     Sounds("Sounds", Glyph.Sounds),
-    Lights("Lights", Glyph.Lights),
     Routines("Routines", Glyph.Routines),
     Workshop("Workshop", Glyph.Workshop),
     Droids("Your droids"),
+    Share("Share your droid"),
     RoutineEdit("Edit routine"),
-    Sticks("Sticks"),
+    Sticks("Driving"),
     Motors("Motors and wiring"),
+    DomeLights("Dome lights"),
     Backdrop("Backdrop"),
     PartArt("Part art"),
     Gamepad("Gamepad"),
@@ -77,7 +81,7 @@ enum class Dest(val title: String, val glyph: Glyph? = null) {
     /** The navigation bar item a page opens over when the app starts on it. */
     val home get() = when (this) {
         RoutineEdit -> Routines
-        Droids -> Drive
+        Droids, Share -> Droid
         else -> if (top) this else Workshop
     }
 
@@ -91,19 +95,21 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, start: Dest? = null, request
     val roster by vm.roster.collectAsState()
     val claim by vm.claim.collectAsState()
     val buildEdit by vm.buildEdit.collectAsState()
-    var tab by rememberSaveable { mutableStateOf(start?.home ?: Dest.Drive) }
+    var tab by rememberSaveable { mutableStateOf(start?.home ?: Dest.Droid) }
     var page by rememberSaveable { mutableStateOf(start?.takeUnless { it.top }) }
     val partArt by vm.drawingArt.collectAsState()
     val backdrop by vm.backdrop.collectAsState()
     val running by vm.routineRunning.collectAsState()
     val beacon by vm.beaconActive.collectAsState()
     val shown = page ?: tab
-    val overlay = claim != null || buildEdit != null
+    // a build edited in place on the Droid screen is part of that screen, not a sheet over the app
+    val sheet = buildEdit?.takeUnless { it.inPlace }
+    val overlay = claim != null || sheet != null
 
-    // Back: out of a page, then to Drive, then out of the app.
-    BackHandler(enabled = !overlay && page == null && tab != Dest.Drive) { tab = Dest.Drive }
+    // Back: out of a page, then to the droid, then out of the app.
+    BackHandler(enabled = !overlay && page == null && tab != Dest.Droid) { tab = Dest.Droid }
     BackHandler(enabled = !overlay && page != null) { page = null }
-    BackHandler(enabled = claim == null && buildEdit != null) { vm.editBuildCancel() }
+    BackHandler(enabled = claim == null && (sheet != null || (buildEdit != null && shown == Dest.Droid))) { vm.editBuildCancel() }
     BackHandler(enabled = claim != null) { vm.claimBack() }
 
     val claimOrAsk = { if (permissionsOk) vm.beginClaim() else requestPermissions() }
@@ -113,7 +119,7 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, start: Dest? = null, request
     CompositionLocalProvider(LocalPartArt provides partArt.takeIf { !it.isEmpty }, LocalBackdrop provides backdrop) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Batuu.Stone).grit().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val c = claim
-            val e = buildEdit
+            val e = sheet
             if (c != null) {
                 ClaimRoute(vm, c)
                 return@BoxWithConstraints
@@ -140,9 +146,11 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, start: Dest? = null, request
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         screens.SaveableStateProvider(shown) {
                             when (shown) {
+                                Dest.Droid -> DroidScreen(vm, onClaim = claimOrAsk, onShare = { page = Dest.Share }, onDomeLights = { page = Dest.DomeLights })
                                 Dest.Drive -> DriveScreen(vm, onTune = { page = Dest.Sticks }, onClaim = claimOrAsk)
                                 Dest.Sounds -> SoundScreen(vm)
-                                Dest.Lights -> LightsScreen(vm)
+                                Dest.Share -> ShareScreen(vm)
+                                Dest.DomeLights -> DomeLightsScreen(vm)
                                 Dest.Routines -> RoutinesScreen(vm) { page = Dest.RoutineEdit }
                                 Dest.Workshop -> WorkshopScreen(vm) { page = it }
                                 Dest.Droids -> DroidsScreen(vm, permissionsOk, requestPermissions)
@@ -151,7 +159,7 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, start: Dest? = null, request
                                 Dest.Motors -> MotorsScreen(vm)
                                 Dest.Backdrop -> BackdropScreen(vm)
                                 Dest.PartArt -> PartArtScreen(vm)
-                                Dest.Gamepad -> GamepadScreen()
+                                Dest.Gamepad -> GamepadScreen(vm)
                                 Dest.Beacons -> BeaconsScreen(vm)
                                 Dest.Console -> ConsoleScreen(vm)
                             }
@@ -250,6 +258,12 @@ private fun DroidBar(vm: DroidViewModel, onDroids: () -> Unit, onConnect: () -> 
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // the droid's own face on the bar of every screen, not only where its lights are
+            // (its name is beside it, so a screen reader is spared the picture)
+            active?.buildOrGuess?.let { b ->
+                Box(Modifier.clearAndSetSemantics { }) { DroidFigure(b, Modifier.height(44.dp)) }
+                Spacer(Modifier.width(8.dp))
+            }
             Column(Modifier.weight(1f, fill = false)) {
                 Text(
                     active?.name ?: "Droid Repo", style = MaterialTheme.typography.headlineSmall, color = Batuu.Canvas,
@@ -383,6 +397,8 @@ internal fun WorkshopScreen(vm: DroidViewModel, open: (Dest) -> Unit) {
     val art by vm.partArt.collectAsState()
     val useArt by vm.useArt.collectAsState()
     val beacon by vm.beaconActive.collectAsState()
+    val domeLights by vm.domeLights.collectAsState()
+    val pad by vm.padBindings.collectAsState()
     val active = roster.active
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
         MenuGroup("Droids") {
@@ -399,17 +415,28 @@ internal fun WorkshopScreen(vm: DroidViewModel, open: (Dest) -> Unit) {
                 "Motors and wiring",
                 "${active?.name?.let { "$it: s" } ?: "S"}tart power ${s.driveStart} drive, ${s.domeStart} dome",
             ) { open(Dest.Motors) }
+            Hairline()
+            val dome = active?.buildOrGuess?.takeIf { it.line.astromech }?.domeStyle
+            MenuRow(
+                "Dome lights",
+                when {
+                    dome == null -> "The light check, and the unmapped bits"
+                    dome in domeLights -> "Checked on ${dome.label} domes"
+                    else -> "Not checked on ${dome.label} domes yet"
+                },
+            ) { open(Dest.DomeLights) }
         }
         MenuGroup("Controls") {
             MenuRow(
-                "Sticks",
+                "Driving",
                 listOf(
                     mixLabel(s.mix),
                     if (s.digitalDrive) "drives like the remote" else "speed follows the stick",
                 ).joinToString(", "),
             ) { open(Dest.Sticks) }
             Hairline()
-            MenuRow("Gamepad", "What each button does") { open(Dest.Gamepad) }
+            val changed = pad.count { (b, a) -> PadBindings.DEFAULT[b] != a }
+            MenuRow("Gamepad", if (changed == 0) "What each button does; the usual layout" else "What each button does; $changed changed") { open(Dest.Gamepad) }
         }
         MenuGroup("Scene") {
             MenuRow(
@@ -445,9 +472,9 @@ internal fun WorkshopScreen(vm: DroidViewModel, open: (Dest) -> Unit) {
 }
 
 internal fun mixLabel(m: MixMode) = when (m) {
-    MixMode.ARCADE -> "One stick"
-    MixMode.SPLIT -> "Split"
-    MixMode.TANK -> "Tank"
+    // short enough to sit three across beside the settings key
+    MixMode.ARCADE -> "1 stick"
+    MixMode.SPLIT -> "2 sticks"
     MixMode.BUTTONS -> "Buttons"
 }
 

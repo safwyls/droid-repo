@@ -12,10 +12,25 @@ import io.droidremote.roster.Slot
  * flipped about the droid's centre line. Scene units are the drawings' own: x = 0 is the centre line and
  * y = 0 the ground, so everything above the ground has a negative y.
  */
-data class Placed<T>(val item: T, val key: ArtKey, val slot: Slot?, val css: String, val dx: Float, val dy: Float, val mirror: Boolean = false) {
+data class Placed<T>(
+    val item: T, val key: ArtKey, val slot: Slot?, val css: String, val dx: Float, val dy: Float, val mirror: Boolean = false,
+    /** Degrees the drawing is turned, clockwise as seen, about [pivot] (scene units); applied before [mirror]. */
+    val turn: Float = 0f,
+    val pivot: Offset = Offset.Zero,
+) {
     fun rect(m: ArtMarks): Rect = place(m.viewBox)
+
+    /** Where a rect of the drawing lands; for a turned drawing, the box around it. */
     fun place(r: Rect): Rect {
-        val s = r.translate(dx, dy)
+        var s = r.translate(dx, dy)
+        if (turn != 0f) {
+            val a = Math.toRadians(turn.toDouble()); val cos = kotlin.math.cos(a).toFloat(); val sin = kotlin.math.sin(a).toFloat()
+            val pts = listOf(s.topLeft, s.topRight, s.bottomLeft, s.bottomRight).map { p ->
+                val d = p - pivot
+                Offset(pivot.x + d.x * cos - d.y * sin, pivot.y + d.x * sin + d.y * cos)
+            }
+            s = Rect(pts.minOf { it.x }, pts.minOf { it.y }, pts.maxOf { it.x }, pts.maxOf { it.y })
+        }
         return if (mirror) Rect(-s.right, s.top, -s.left, s.bottom) else s
     }
 }
@@ -49,6 +64,9 @@ data class Scene<T>(
  * Returns null if a part the droid needs has no drawing.
  */
 object Assembly {
+    /** How far a jet or blaster leans in toward its leg at the top, in degrees. */
+    const val ACC_LEAN = 4f
+
     /** A BB unit: the sphere on the ground, the head seated on top by its `body` edge at the sphere's `head`. */
     private fun <T : Any> bb(b: DroidBuild, find: (ArtKey, String?) -> T?, marks: (T) -> ArtMarks): Scene<T>? {
         val (headKey, headId) = artFor(b, Slot.DOME)
@@ -110,6 +128,29 @@ object Assembly {
             val tm = marks(t)
             out += Placed(t, ArtKey.TOW, null, "", bm.mount("tow").right + bdx - tm.mount("body").left, -tm.mount("ground").bottom)
         }
+        // Jets or blasters on the legs' outer side. The `leg` mount is the plug that pushes into the leg, so it
+        // goes in whole and the leg, drawn after, covers it. The attachment leans in a little at the top, the
+        // way it hangs on the real thing.
+        var accLeft: Rect? = null
+        val acc = lm.mount("acc")
+        val clipX = acc.left + ldx
+        val clipY = acc.cy + ldy
+        for ((keyL, jet) in listOf(ArtKey.JET to true, ArtKey.BLASTER to false)) {
+            if ((if (jet) Accessory.JETS else Accessory.BLASTERS) !in b.accessories) continue
+            val left = find(keyL, null) ?: continue
+            val am = marks(left); val clip = am.mount("leg")
+            val p = Placed(left, keyL, null, "", clipX - clip.left, clipY - clip.cy, turn = ACC_LEAN, pivot = Offset(clipX, clipY))
+            out += p
+            // the right one is the left one mirrored, so the pair matches
+            out += p.copy(mirror = true)
+            val r = p.rect(am)
+            accLeft = r
+            val g = p.place(am.mount("glow"))
+            val radius = maxOf(g.width, g.height, 20f) * 1.6f
+            glows += Glow(Offset(g.cx, g.cy), radius, RUnitLed.ACCESSORY_LEFT, jet)
+            glows += Glow(Offset(-g.cx, g.cy), radius, RUnitLed.ACCESSORY_RIGHT, jet)
+        }
+
         out += Placed(leg, legKey, Slot.LEGS, legCss, ldx, ldy)
         out += Placed(leg, legKey, Slot.LEGS, legCss, ldx, ldy, mirror = true)
 
@@ -122,27 +163,6 @@ object Assembly {
             val step = panel.width * 0.38f
             val x = panel.cx + bdx + (if (t.left) 1 else -1) * (t.slot - 1) * step
             out += Placed(piece, key, null, "", x - plug.cx, panel.bottom + bdy - plug.bottom)
-        }
-
-        // jets or blasters on the legs' outer side
-        var accLeft: Rect? = null
-        val acc = lm.mount("acc")
-        val clipX = acc.left + ldx
-        val clipY = acc.cy + ldy
-        for ((keyL, jet) in listOf(ArtKey.JET to true, ArtKey.BLASTER to false)) {
-            if ((if (jet) Accessory.JETS else Accessory.BLASTERS) !in b.accessories) continue
-            val left = find(keyL, null) ?: continue
-            val am = marks(left); val clip = am.mount("leg")
-            val p = Placed(left, keyL, null, "", clipX - clip.right, clipY - clip.cy)
-            out += p
-            // the right one is the left one mirrored, so the pair matches
-            out += p.copy(mirror = true)
-            val r = p.rect(am)
-            accLeft = r
-            val g = p.place(am.mount("glow"))
-            val radius = maxOf(g.width, g.height, 20f) * 1.6f
-            glows += Glow(Offset(g.cx, g.cy), radius, RUnitLed.ACCESSORY_LEFT, jet)
-            glows += Glow(Offset(-g.cx, g.cy), radius, RUnitLed.ACCESSORY_RIGHT, jet)
         }
 
         // the dome on its ring, then what plugs into it

@@ -26,7 +26,8 @@ interface Radio {
     fun startScan(onFound: (FoundDroid) -> Unit): Boolean
     fun stopScan()
     fun device(address: String): BluetoothDevice?
-    fun startBeacon(payload: ByteArray, onResult: (Boolean) -> Unit)
+    /** [flags] adds the standard flags field to the broadcast, which Android otherwise leaves out of a beacon. */
+    fun startBeacon(payload: ByteArray, flags: Boolean = false, onResult: (Boolean) -> Unit)
     fun stopBeacon()
 }
 

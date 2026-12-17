@@ -377,15 +377,6 @@ object DriveMix {
         val over = maxOf(1f, kotlin.math.abs(l), kotlin.math.abs(r))
         return Wheels(l / over, r / over)
     }
-
-    /** One stick per wheel. */
-    fun tank(v: Float, deadzone: Float = SpeedCurve.DEADZONE, digital: Boolean = false): Float {
-        val a = kotlin.math.abs(v.coerceIn(-1f, 1f))
-        val dz = shownDeadzone(deadzone.coerceIn(0f, 0.9f), digital)
-        if (a <= dz) return 0f
-        val out = if (digital) 1f else ((a - dz) / (1f - dz)).coerceIn(0f, 1f)
-        return if (v < 0) -out else out
-    }
 }
 
 /** The start-power measurement: speed climbs while the key is held; letting go when the motor turns sets it. */

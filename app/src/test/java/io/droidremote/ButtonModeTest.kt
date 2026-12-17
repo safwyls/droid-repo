@@ -114,7 +114,6 @@ class ButtonModeTest : VmHarness() {
         buttons()
         vm.onGamepadSticks(0f, -1f, 0f, 0f); advance(200)
         assertTrue(last(Motor.LEFT)!!.let { it.second && it.third > 0 })
-        assertFalse(MixMode.BUTTONS.domeOnOwnStick)
         assertEquals(MixMode.BUTTONS, make(null).settings.value.mix)
     }
 }

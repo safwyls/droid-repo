@@ -71,7 +71,7 @@ class DroidRadio(context: Context, private val log: (String) -> Unit) : Radio {
         }
     }.getOrNull()
 
-    override fun startBeacon(payload: ByteArray, onResult: (Boolean) -> Unit) {
+    override fun startBeacon(payload: ByteArray, flags: Boolean, onResult: (Boolean) -> Unit) {
         val advertiser = adapter?.bluetoothLeAdvertiser ?: run {
             log("This phone can't advertise BLE beacons"); onResult(false); return
         }
@@ -79,7 +79,10 @@ class DroidRadio(context: Context, private val log: (String) -> Unit) : Radio {
         val settings = AdvertiseSettings.Builder()
             .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
-            .setConnectable(false)
+            // Android only puts the flags field in a broadcast it calls connectable. The park's beacons and
+            // Droid Toolbox's carry it, and nobody has shown whether a droid minds its absence, so it's a choice.
+            // Nothing here answers a connection; one that's tried just times out.
+            .setConnectable(flags)
             .build()
         val data = AdvertiseData.Builder()
             .setIncludeDeviceName(false)

@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 class AppTest : UiHarness() {
     @Test fun connectFromTheTopBar() {
         make(); show(null)
-        // someone with a droid lands on Drive, with the droid named over it
+        // someone with a droid lands on it, drawn, with its name over the screen
         rule.onNodeWithText("R5-K7").assertIsDisplayed()
         rule.onNodeWithText("Not connected").assertIsDisplayed()
         tap("Connect")
@@ -35,12 +35,14 @@ class AppTest : UiHarness() {
 
     @Test fun theBarSwitchesScreens() {
         make(); show(null)
-        // "Drive" is also the label under the stick
-        rule.onNode(hasText("Drive") and isSelectable()).assertIsSelected()
+        // the app opens on the droid itself
+        rule.onNode(hasText("Droid") and isSelectable()).assertIsSelected()
+        rule.onNodeWithContentDescription("Drawing of R5-K7", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Sounds").performClick(); idle()
         rule.onNodeWithContentDescription("Volume").assertIsDisplayed()
-        rule.onNodeWithText("Lights").performClick(); idle()
-        rule.onNodeWithContentDescription("Drawing of R5-K7", substring = true).assertIsDisplayed()
+        rule.onNode(hasText("Drive") and isSelectable()).performClick(); idle()
+        rule.onNodeWithContentDescription("Drive stick").assertIsDisplayed()
+        rule.onNodeWithText("Lights").assertDoesNotExist()
         rule.onNodeWithText("Routines").performClick(); idle()
         rule.onNodeWithText("New routine").assertIsDisplayed()
         rule.onNodeWithText("Workshop").performClick(); idle()
@@ -62,8 +64,8 @@ class AppTest : UiHarness() {
 
     @Test fun stickSettingsOpenFromDrive() {
         make(); show(Dest.Drive)
-        rule.onNodeWithContentDescription("Stick settings").performClick(); idle()
-        rule.onNodeWithText("Sticks").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Driving settings").performClick(); idle()
+        rule.onNodeWithText("Driving").assertIsDisplayed()
         rule.onNodeWithContentDescription("Back").performClick(); idle()
         rule.onNodeWithContentDescription("Drive stick").assertIsDisplayed()
     }

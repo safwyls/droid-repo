@@ -1,6 +1,7 @@
 package io.droidremote.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
@@ -46,7 +47,7 @@ enum class DroidZone(val label: String) {
 
     /*
      * Dome lights aren't on the drawing: which dome shows which light, and where, isn't known yet.
-     * They're switched from the keys on the Lights tab instead.
+     * They're switched from the keys on the Droid screen instead.
      */
     val ledMask: Int? get() = when (this) {
         ACC_LEFT -> RUnitLed.ACCESSORY_LEFT
@@ -103,8 +104,15 @@ fun DroidFigure(
     lit: Int = 0,
     description: String = "Drawing of the droid",
     onTap: ((DroidZone) -> Unit)? = null,
+    /**
+     * A finger dragged across the drawing: -1..1 for how far left or right of where it went down, and 0
+     * when it lifts. With this set the dome turns by swiping, so tapping it does nothing; its two tap zones
+     * stay as actions for a screen reader, which can't swipe.
+     */
+    onDomeDrag: ((Float) -> Unit)? = null,
 ) {
     val tap by rememberUpdatedState(onTap)
+    val drag by rememberUpdatedState(onDomeDrag)
     val art = LocalPartArt.current
     val frame = remember(build, art) { framed(build, art) }
     val current by rememberUpdatedState(build to frame)
@@ -118,7 +126,22 @@ fun DroidFigure(
         detectTapGestures { p ->
             val s = minOf(size.width / GW, size.height / GH)
             val o = Offset((size.width - GW * s) / 2f, (size.height - GH * s) / 2f)
-            hitZone(current.first, current.second, (p - o) / s)?.let { tap?.invoke(it) }
+            val zone = hitZone(current.first, current.second, (p - o) / s)
+            val dome = zone == DroidZone.DOME_LEFT || zone == DroidZone.DOME_RIGHT
+            if (zone != null && !(dome && drag != null)) tap?.invoke(zone)
+        }
+    }
+    if (onDomeDrag != null) m = m.pointerInput(Unit) {
+        var travelled = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { travelled = 0f },
+            onDragEnd = { drag?.invoke(0f) },
+            onDragCancel = { drag?.invoke(0f) },
+        ) { change, dx ->
+            change.consume()
+            travelled += dx
+            // a third of the drawing's width is the dome's full speed
+            drag?.invoke((travelled / (size.width / 3f)).coerceIn(-1f, 1f))
         }
     }
     Canvas(m) {
@@ -175,6 +198,7 @@ private fun DrawScope.renderPiece(p: Placed<ArtPiece>, f: Framed<*>) {
     drawIntoCanvas { c ->
         c.nativeCanvas.withSave {
             if (p.mirror) scale(-1f, 1f, f.x(0f), 0f)
+            if (p.turn != 0f) rotate(p.turn, f.x(p.pivot.x), f.y(p.pivot.y))
             p.item.svg.renderToCanvas(this, RenderOptions.create().css(p.css).viewPort(vp.left, vp.top, vp.width, vp.height))
         }
     }

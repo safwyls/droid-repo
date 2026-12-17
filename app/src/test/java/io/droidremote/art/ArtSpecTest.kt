@@ -58,8 +58,24 @@ class ArtSpecTest {
 
     @Test fun bodyExtrasFollowFittedAccessories() {
         val b = DroidBuild().toggle(Accessory.DETAIL).withAccent(Accessory.DETAIL, "black").toggle(Accessory.STRIPS)
-        assertEquals(mapOf("detail" to "black", "strips" to "red"), ArtPaint.bodyExtras(b))
+        assertEquals(
+            mapOf("detail" to "black", "detail-1" to "black", "detail-2" to "black", "strips" to "red"),
+            ArtPaint.bodyExtras(b),
+        )
         assertTrue(ArtPaint.bodyExtras(DroidBuild()).isEmpty())
+        // one piece painted differently, in a colour mixed by hand
+        val mixed = b.withPieceColor(Accessory.DETAIL, 2, "#12AB9F")
+        assertEquals("black", ArtPaint.bodyExtras(mixed)["detail-1"])
+        assertEquals("#12AB9F", ArtPaint.bodyExtras(mixed)["detail-2"])
+        assertTrue(ArtPaint.css("#12AB9F", "white", extras = ArtPaint.bodyExtras(mixed)).contains(".detail-2 { fill: #12AB9F }"))
+        assertTrue(ArtPaint.css("#12AB9F", "white").contains(".body, .main { fill: #12AB9F }"))
+    }
+
+    @Test fun theRBodyDrawsEachPieceOnItsOwn() {
+        val svg = java.io.File("src/main/assets/part-art/R-body.svg").readText()
+        Accessory.entries.filter { it.pieces.isNotEmpty() }.forEach { a ->
+            a.pieces.indices.forEach { i -> assertEquals("${a.cls}-${i + 1}", 1, Regex("class=\"${a.cls}-${i + 1}\"").findAll(svg).count()) }
+        }
     }
 
     @Test fun colourwayFilesWinOverShapeFiles() {

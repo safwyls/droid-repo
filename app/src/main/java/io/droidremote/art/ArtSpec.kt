@@ -21,7 +21,8 @@ import io.droidremote.roster.Slot
  *  - shapes with class `body` take the colourway's main colour and `accent` its trim. Each keeps its drawn
  *    colour as a fill attribute: that colourway is named by data-main and data-trim on the root and is
  *    drawn exactly as drawn. Anything without a class keeps its colours.
- *  - classes `detail`, `panels` and `strips` mark shapes the matching accessory recolours.
+ *  - classes `detail`, `panels` and `strips` mark shapes the matching accessory recolours. A piece that can
+ *    take a colour of its own carries a numbered class instead: `detail-1`, `detail-2`, `panels-1` to `panels-5`.
  *  - rects with ids `mount-…` say where the part attaches; see [Assembly]. They must sit outside any
  *    transformed group, in viewBox units.
  */
@@ -176,9 +177,10 @@ object ArtPaint {
 
     /** The accessory classes a build recolours on its body. */
     fun bodyExtras(b: DroidBuild): Map<String, String> = buildMap {
-        if (Accessory.DETAIL in b.accessories) put("detail", b.accent(Accessory.DETAIL))
-        if (Accessory.PANELS in b.accessories) put("panels", b.accent(Accessory.PANELS))
-        if (Accessory.STRIPS in b.accessories) put("strips", b.accent(Accessory.STRIPS))
+        listOf(Accessory.DETAIL, Accessory.PANELS, Accessory.STRIPS).filter { it in b.accessories }.forEach { a ->
+            put(a.cls!!, b.accent(a))
+            a.pieces.indices.forEach { i -> put("${a.cls}-${i + 1}", b.pieceColor(a, i + 1)) }
+        }
     }
 }
 
