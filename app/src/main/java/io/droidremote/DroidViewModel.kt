@@ -1,5 +1,7 @@
 package io.droidremote
 
+import kotlinx.coroutines.flow.updateAndGet
+import io.droidremote.roster.Accessory
 import io.droidremote.art.BackdropStore
 import io.droidremote.art.Backdrops
 import android.app.Application
@@ -68,10 +70,16 @@ import kotlin.math.sign
  * forward and back, the other for steering. TANK: one stick per wheel. Split and tank put the dome on its own small stick.
  */
 enum class MixMode {
-    ARCADE, SPLIT, TANK;
+    ARCADE, SPLIT, TANK,
 
-    val domeOnOwnStick: Boolean get() = this != ARCADE
+    /** Keys laid out like the droid's own remote: four direction keys, dome keys, sound and accessory. */
+    BUTTONS;
+
+    val domeOnOwnStick: Boolean get() = this == SPLIT || this == TANK
 }
+
+/** A direction key in button mode. */
+enum class Pad { FORWARD, BACK, LEFT, RIGHT }
 
 data class Settings(
     val maxPower: Float = 0.8f,
@@ -128,6 +136,9 @@ data class BackdropChoice(val id: String, val version: Int = 0)
 
 /** Editing the build sheet of a droid that's already claimed. */
 data class BuildEdit(val address: String, val name: String, val build: DroidBuild)
+
+/** How long the accessory key lights the jets or blasters. */
+const val ACCESSORY_FLASH_MS = 1500L
 
 class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, Hardware.Bluetooth)
@@ -632,6 +643,49 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     fun setDome(x: Float) { manualDome = x.coerceIn(-1f, 1f) }
 
+    // ---- button mode: keys held like the remote's; they drive at its fixed speeds ----
+    private val _pads = MutableStateFlow<Set<Pad>>(emptySet())
+    val pads: StateFlow<Set<Pad>> = _pads
+    private val domeKeys = mutableSetOf<Int>()
+
+    /** A direction key went down or up. Two at once arc (forward and left); opposite keys cancel. */
+    fun holdPad(pad: Pad, down: Boolean) {
+        val now = _pads.updateAndGet { if (down) it + pad else it - pad }
+        fun k(p: Pad) = if (p in now) 1f else 0f
+        setArcade(k(Pad.RIGHT) - k(Pad.LEFT), k(Pad.FORWARD) - k(Pad.BACK))
+    }
+
+    /** A dome key went down or up: -1 turns it left, 1 right. */
+    fun holdDome(dir: Int, down: Boolean) {
+        if (down) domeKeys += dir.sign else domeKeys -= dir.sign
+        setDome(domeKeys.sum().toFloat())
+    }
+
+    /**
+     * The remote's accessory key: the jets' or blasters' sound from the chip, with their lights flashed.
+     * Null when the build sheet says the droid has neither; with no build sheet it plays the jets'.
+     */
+    fun accessoryGroup(): Int? {
+        val b = _roster.value.active?.build ?: return 12
+        return when {
+            Accessory.JETS in b.accessories -> 12
+            Accessory.BLASTERS in b.accessories -> 11
+            else -> null
+        }
+    }
+
+    fun fireAccessory() {
+        val group = accessoryGroup() ?: return
+        val lights = RUnitLed.ACCESSORY_LEFT or RUnitLed.ACCESSORY_RIGHT
+        val manual = _ledsOn.value and lights != 0
+        fire(Frames.playRandom(group), *if (manual) emptyArray() else arrayOf(Frames.disableHeadLeds(lights), Frames.ledOn(lights)))
+        if (!manual) viewModelScope.launch {
+            delay(ACCESSORY_FLASH_MS)
+            // hand them back unless the owner switched them on meanwhile
+            if (_ledsOn.value and lights == 0) { link.send(Frames.ledOff(lights)); link.send(Frames.enableHeadLeds(lights)) }
+        }
+    }
+
     private fun isParked() = _roster.value.active?.parked == true
 
     /** Lock or free the active droid's wheels. Locking stops them at once. */
@@ -729,13 +783,15 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
                     SpeedCurve.cap(SpeedCurve.floor(routineDome, s.domeStart), domeTop),
                 )
                 else -> {
+                    // the keys of button mode always drive like the remote, whatever the stick setting
+                    val digital = s.digitalDrive || s.mix == MixMode.BUTTONS
                     val w = if (s.mix == MixMode.TANK) {
-                        DriveMix.Wheels(DriveMix.tank(manualLeft, s.deadzone, s.digitalDrive), DriveMix.tank(manualRight, s.deadzone, s.digitalDrive))
+                        DriveMix.Wheels(DriveMix.tank(manualLeft, s.deadzone, digital), DriveMix.tank(manualRight, s.deadzone, digital))
                     } else {
-                        DriveMix.arcade(stickX, stickY, s.turnPower, s.deadzone, s.digitalDrive)
+                        DriveMix.arcade(stickX, stickY, s.turnPower, s.deadzone, digital)
                     }
                     // the mixer already applied the deadzone; button driving has no curve, it's one speed
-                    val expo = if (s.digitalDrive) 0f else s.expo
+                    val expo = if (digital) 0f else s.expo
                     intArrayOf(
                         SpeedCurve.map(w.left, s.driveStart, driveTop, 0f, expo),
                         SpeedCurve.map(w.right, s.driveStart, driveTop, 0f, expo),
@@ -1083,7 +1139,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     fun onGamepadSticks(lx: Float, ly: Float, rx: Float, ry: Float) {
         when (_settings.value.mix) {
-            MixMode.ARCADE -> { setArcade(lx, -ly); setDome(rx) }
+            MixMode.ARCADE, MixMode.BUTTONS -> { setArcade(lx, -ly); setDome(rx) }
             MixMode.SPLIT -> setSplit(-ly, rx)
             MixMode.TANK -> setTank(-ly, -ry)
         }

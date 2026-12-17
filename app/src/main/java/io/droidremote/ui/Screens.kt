@@ -1,5 +1,8 @@
 package io.droidremote.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import io.droidremote.Pad
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -427,6 +430,7 @@ private fun DriveTab(vm: DroidViewModel) {
                 MixMode.ARCADE -> LabeledDial(m, "Drive", landscape) { dm -> Joystick(dm, StickAxes.BOTH, "Drive", dz, parked) { x, y -> vm.setArcade(x, y) } }
                 MixMode.SPLIT -> LabeledDial(m, "Forward / back", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Forward and back", dz, parked) { _, y -> vm.setSplit(y, null) } }
                 MixMode.TANK -> LabeledDial(m, "Left wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Left wheel", dz, parked) { _, y -> vm.setTank(y, null) } }
+                MixMode.BUTTONS -> LabeledDial(m, "Drive", landscape) { dm -> DirectionKeys(dm, vm, parked) }
             }
         }
         val right: @Composable (Modifier) -> Unit = { m ->
@@ -434,6 +438,7 @@ private fun DriveTab(vm: DroidViewModel) {
                 MixMode.ARCADE -> LabeledDial(m, "Dome", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Dome", domeDz) { x, _ -> vm.setDome(x) } }
                 MixMode.SPLIT -> LabeledDial(m, "Steer", landscape) { dm -> Joystick(dm, StickAxes.X_ONLY, "Steer", dz, parked) { x, _ -> vm.setSplit(null, x) } }
                 MixMode.TANK -> LabeledDial(m, "Right wheel", landscape) { dm -> Joystick(dm, StickAxes.Y_ONLY, "Right wheel", dz, parked) { _, y -> vm.setTank(null, y) } }
+                MixMode.BUTTONS -> LabeledDial(m, "Dome and accessory", landscape) { dm -> RemoteKeys(dm, vm) }
             }
         }
         if (landscape) {
@@ -464,6 +469,60 @@ private fun DriveTab(vm: DroidViewModel) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Button mode's drive keys, a cross like the remote's: hold one to drive, two at once to arc (forward and
+ * left). They drive at the remote's fixed speeds. Parked, they stay but the wheels don't turn.
+ */
+@Composable
+internal fun DirectionKeys(modifier: Modifier, vm: DroidViewModel, parked: Boolean) {
+    val pads by vm.pads.collectAsState()
+    BoxWithConstraints(modifier.aspectRatio(1f)) {
+        val cell = minOf(maxWidth, maxHeight) / 3
+        val gap = 4.dp
+        @Composable
+        fun key(p: Pad, symbol: String, name: String, col: Int, row: Int) = HoldPlate(
+            symbol, p in pads,
+            Modifier.offset(cell * col, cell * row).size(cell).padding(gap),
+            keyHeight = cell - gap * 2,
+            description = if (parked) "$name, locked while parked" else name,
+            onPress = { vm.holdPad(p, true) }, onRelease = { vm.holdPad(p, false) },
+        )
+        key(Pad.FORWARD, "▲", "Forward", 1, 0)
+        key(Pad.LEFT, "◀", "Turn left", 0, 1)
+        key(Pad.RIGHT, "▶", "Turn right", 2, 1)
+        key(Pad.BACK, "▼", "Back", 1, 2)
+        Box(Modifier.offset(cell, cell).size(cell), contentAlignment = Alignment.Center) {
+            if (parked) Text("Parked", style = MaterialTheme.typography.labelMedium, color = Batuu.OxideHi)
+            else Lamp(pads.isNotEmpty(), Batuu.Ochre, 10.dp)
+        }
+    }
+}
+
+/** Button mode's other keys, like the remote's: turn the dome while held, play a sound, fire the accessory. */
+@Composable
+internal fun RemoteKeys(modifier: Modifier, vm: DroidViewModel) {
+    val roster by vm.roster.collectAsState()
+    val group = remember(roster) { vm.accessoryGroup() }
+    var domeHeld by remember { mutableStateOf(0) }
+    Column(modifier.aspectRatio(1f), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HoldPlate(
+                "◀ Dome", domeHeld < 0, Modifier.weight(1f), keyHeight = 64.dp, description = "Turn dome left",
+                onPress = { domeHeld = -1; vm.holdDome(-1, true) }, onRelease = { domeHeld = 0; vm.holdDome(-1, false) },
+            )
+            HoldPlate(
+                "Dome ▶", domeHeld > 0, Modifier.weight(1f), keyHeight = 64.dp, description = "Turn dome right",
+                onPress = { domeHeld = 1; vm.holdDome(1, true) }, onRelease = { domeHeld = 0; vm.holdDome(1, false) },
+            )
+        }
+        PlateButton("Sound", { vm.playRandom(1) }, Modifier.fillMaxWidth(), center = true)
+        PlateButton(
+            when (group) { 12 -> "Fire jets"; 11 -> "Fire blasters"; else -> "No accessory" },
+            vm::fireAccessory, Modifier.fillMaxWidth(), tone = Tone.Ochre, enabled = group != null, center = true,
+        )
     }
 }
 
@@ -531,9 +590,10 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, domeStick: Boo
             PlateButton("Alert", { vm.playRandom(5) }, tone = Tone.Bone)
         }
         Spacer(Modifier.height(10.dp))
-        Selector(
-            listOf(MixMode.ARCADE to "One stick", MixMode.SPLIT to "Split", MixMode.TANK to "Tank"),
-            settings.mix, { m -> vm.updateSettings { it.copy(mix = m) } }, Modifier.fillMaxWidth(),
+        // two by two: four names don't fit in one row on a phone
+        ChoiceGrid(
+            listOf(MixMode.ARCADE to "One stick", MixMode.SPLIT to "Split", MixMode.TANK to "Tank", MixMode.BUTTONS to "Buttons"),
+            settings.mix, { m -> vm.updateSettings { it.copy(mix = m) } }, columns = 2, modifier = Modifier.fillMaxWidth(),
         )
     }
 }

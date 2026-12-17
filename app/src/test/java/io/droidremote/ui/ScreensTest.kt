@@ -172,6 +172,31 @@ class DriveTabTest : UiHarness() {
         assertEquals(0.5f, vm.settings.value.maxPower, 0.01f)
     }
 
+    @Test fun buttonMode() {
+        make(roster(build = DroidBuild().toggle(io.droidremote.roster.Accessory.JETS))); show(1); connect()
+        tapFirst("Buttons")
+        assertEquals(MixMode.BUTTONS, vm.settings.value.mix)
+        val fwd = rule.onNodeWithContentDescription("Forward")
+        fwd.performTouchInput { down(center) }; idleFor(300)
+        assertTrue(link.motors().any { it.first == Motor.LEFT.id && it.second && it.third > 0 })
+        assertEquals(setOf(io.droidremote.Pad.FORWARD), vm.pads.value)
+        fwd.performTouchInput { up() }; idleFor(300)
+        assertTrue(vm.pads.value.isEmpty())
+        rule.onNodeWithContentDescription("Turn dome left").performTouchInput { down(center) }; idleFor(200)
+        rule.onNodeWithContentDescription("Turn dome left").performTouchInput { up() }; idle()
+        tapFirst("Sound")
+        assertTrue(link.has(Frames.playRandom(1)))
+        tapFirst("Fire jets")
+        assertTrue(link.has(Frames.playRandom(12)))
+        vm.setParked(true); idle()
+        rule.onNodeWithContentDescription("Forward, locked while parked").assertExists()
+    }
+
+    @Test fun buttonModeWithoutAnAccessory() {
+        make(roster(build = DroidBuild())) { putString("mix", "BUTTONS") }; show(1)
+        rule.onAllNodesWithText("No accessory").onFirst().assertIsNotEnabled()
+    }
+
     @Test fun routineNameOnTheStopKey() {
         make(); show(1); connect()
         vm.runSaved(PRESET_ROUTINES.keys.first()); idle()

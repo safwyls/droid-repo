@@ -379,13 +379,22 @@ fun StopPlate(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
 
 /** Press-and-hold key used by calibration: held down (latched) and ochre while you hold it. */
 @Composable
-fun HoldPlate(label: String, active: Boolean, modifier: Modifier = Modifier, onPress: () -> Unit, onRelease: () -> Unit) {
+fun HoldPlate(
+    label: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    keyHeight: Dp = 48.dp,
+    description: String? = null,
+    onPress: () -> Unit,
+    onRelease: () -> Unit,
+) {
     var held by remember { mutableStateOf(false) }
     val down = held || active
     Box(
         modifier
             .focusable()
-            .semantics { role = Role.Button }
+            // a symbol label ("▲") is read out by [description] instead
+            .then(if (description != null) Modifier.clearAndSetSemantics { role = Role.Button; contentDescription = description } else Modifier.semantics { role = Role.Button })
             .pointerInput(Unit) {
                 // Watch the touch on the way in, before the key's own tap handling or the page's scrolling can
                 // claim it, and claim it here: otherwise the key underneath took the press and the hold never
@@ -409,7 +418,7 @@ fun HoldPlate(label: String, active: Boolean, modifier: Modifier = Modifier, onP
     ) {
         // The key draws itself; the gesture above drives it, so its own click does nothing.
         KeyCap({}, Modifier.fillMaxWidth(), tone = if (down) Tone.Ochre else Tone.Metal, latched = down,
-            contentAlignment = Alignment.Center, minHeight = 48.dp) {
+            contentAlignment = Alignment.Center, minHeight = keyHeight) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = if (down) Tone.Ochre.text else Batuu.Canvas, textAlign = TextAlign.Center)
         }
     }
