@@ -7,7 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Dialog
+import io.droidremote.protocol.RoutineBook
+import io.droidremote.protocol.RoutineParser
+import io.droidremote.protocol.SavedRoutine
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,12 +54,13 @@ import io.droidremote.roster.SavedDroid
 /*
  * The droid itself: its drawing, large, on the backdrop, and what you can do to it from there. It's the
  * first screen the app opens on. Swipe across the drawing to turn the dome, tap the body for a sound and a
- * fitted blaster or jet to light it; the keys beside it do the same and switch the lights. Upright the keys
+ * fitted blaster or jet to light it; the keys beside it do the same and run the routines picked for it (the
+ * light keys are on the Lights side of Sound & light). Upright the keys
  * sit under the drawing; sideways the drawing takes the left half and the keys scroll beside it.
  */
 
 @Composable
-internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () -> Unit, onDomeLights: () -> Unit) {
+internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () -> Unit) {
     val on by vm.ledsOn.collectAsState()
     val roster by vm.roster.collectAsState()
     val active = roster.active
@@ -102,7 +112,7 @@ internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () ->
                 stage(Modifier.weight(1f).fillMaxHeight(), Modifier.padding(vertical = 10.dp).fillMaxHeight())
                 if (draft != null) Column(Modifier.weight(1.2f).fillMaxHeight()) { editor() }
                 else Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                    DroidKeys(vm, active, build, onShare, onDomeLights)
+                    DroidKeys(vm, active, build)
                 }
             }
         } else if (draft != null) {
@@ -115,19 +125,20 @@ internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
                 stage(Modifier.fillMaxWidth().height(344.dp), Modifier.padding(vertical = 12.dp).height(320.dp))
                 Spacer(Modifier.height(10.dp))
-                DroidKeys(vm, active, build, onShare, onDomeLights)
+                DroidKeys(vm, active, build)
             }
         }
     }
 }
 
-/** Beside the drawing: what it is, the dome, a sound and the accessory, then its lights. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Beside the drawing: what it is, the dome, a sound and the accessory, then the routines picked to sit here. */
 @Composable
-private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild, onShare: () -> Unit, onDomeLights: () -> Unit) {
-    val on by vm.ledsOn.collectAsState()
-    val checks by vm.domeLights.collectAsState()
+private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild) {
     val roster by vm.roster.collectAsState()
+    val book by vm.routines.collectAsState()
+    val pinned by vm.droidRoutines.collectAsState()
+    val running by vm.routineRunning.collectAsState()
+    var choosing by rememberSaveable { mutableStateOf(false) }
     val accessory = remember(roster) { vm.accessoryGroup() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -150,8 +161,70 @@ private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild,
         }
     }
 
-    Heading("Lights")
-    Spacer(Modifier.height(4.dp))
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Routines", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Batuu.Canvas)
+        PlateButton("Choose", { choosing = true }, Modifier.semantics { contentDescription = "Choose routines" })
+    }
+    Spacer(Modifier.height(6.dp))
+    val keys = pinned.mapNotNull(book::find)
+    if (keys.isEmpty()) Hint("None picked. Choose which of your routines and the presets sit here.")
+    // two to a row, so a long name still fits on its key
+    keys.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 8.dp), horizontalArrangement = gap) {
+            pair.forEach { r ->
+                val on = running == r.name
+                val ok = remember(r.text) { RoutineParser.parse(r.text).ok }
+                // the one that's running is its own stop key; the rest wait for it
+                PlateButton(
+                    r.name, { if (on) vm.stopRoutine() else vm.runSaved(r.name) },
+                    Modifier.weight(1f).fillMaxHeight().semantics {
+                        contentDescription = if (on) "Stop ${r.name}" else "Run ${r.name}"
+                        stateDescription = if (on) "running" else ""
+                    },
+                    tone = Tone.Bone, enabled = on || (ok && running == null), center = true, latched = on, lamp = on,
+                )
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+    Hint("A routine plays once; tap it again to stop it. Write your own on the Routines tab.")
+    Spacer(Modifier.height(8.dp))
+    if (choosing) RoutinePicker(book, pinned, vm::pinRoutine) { choosing = false }
+}
+
+/** Which routines get a key on the Droid screen: the owner's own, then the presets, each with a switch. */
+@Composable
+private fun RoutinePicker(book: RoutineBook, pinned: List<String>, onPin: (String, Boolean) -> Unit, onDone: () -> Unit) {
+    Dialog(onDismissRequest = onDone) {
+        Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 14.dp, rivets = true).padding(20.dp)) {
+            Text("Routines on the Droid screen", style = MaterialTheme.typography.titleLarge, color = Batuu.Canvas)
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                val rows: @Composable (List<SavedRoutine>) -> Unit = { list ->
+                    list.forEach { r -> SwitchRow(r.name, pinned.any { it.equals(r.name, ignoreCase = true) }) { onPin(r.name, it) } }
+                }
+                Text("Yours", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
+                if (book.saved.isEmpty()) Hint("None yet. Write one on the Routines tab and it can go here.") else rows(book.saved)
+                Text("Presets", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
+                rows(book.all.filter { book.isPreset(it.name) })
+            }
+            Spacer(Modifier.height(14.dp))
+            PlateButton("Done", onDone, tone = Tone.Ochre)
+        }
+    }
+}
+
+/**
+ * The light keys, on the Lights side of Sound & light: each dome light where the check saw it, the two in the
+ * accessory port, then all of them at once or handed back to the droid.
+ */
+@Composable
+internal fun LightKeys(vm: DroidViewModel, onDomeLights: () -> Unit) {
+    val on by vm.ledsOn.collectAsState()
+    val checks by vm.domeLights.collectAsState()
+    val roster by vm.roster.collectAsState()
+    val build = roster.active?.buildOrGuess ?: DroidBuild()
+    val gap = Arrangement.spacedBy(8.dp)
+    Text("Dome", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
     val dome = build.domeStyle
     // Each light where the check saw it, left to right; lights the dome doesn't show are left off.
     val spots = if (build.line.astromech) DomeLights.spots(dome, checks) else DOME_LIGHT_BITS.associateWith { LightSpot.MID }
@@ -169,7 +242,7 @@ private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild,
         }
         repeat(3 - shown.size) { Spacer(Modifier.weight(1f)) }
     }
-    Spacer(Modifier.height(8.dp))
+    Text("Accessory port", Modifier.padding(top = 10.dp, bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
     // the two lights in the accessory port, named for what's plugged into it
     val port = when {
         Accessory.JETS in build.accessories -> "jet"
@@ -180,7 +253,7 @@ private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild,
         LampToggle("Left $port", on and RUnitLed.ACCESSORY_LEFT != 0, Modifier.weight(1f)) { vm.toggleLed(RUnitLed.ACCESSORY_LEFT) }
         LampToggle("Right $port", on and RUnitLed.ACCESSORY_RIGHT != 0, Modifier.weight(1f)) { vm.toggleLed(RUnitLed.ACCESSORY_RIGHT) }
     }
-    Spacer(Modifier.height(8.dp))
+    Text("All of them", Modifier.padding(top = 10.dp, bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
     // all of them at once, or handed back to the droid
     Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
         val all = on and RUnitLed.ALL == RUnitLed.ALL
@@ -195,13 +268,15 @@ private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild,
             "The $port lights only show with a blaster or thruster plugged in.",
         Modifier.padding(top = 6.dp),
     )
-    if (build.line.astromech && dome !in checks) {
-        // the keys are a guess until this dome shape has been checked once; the check lives in the Workshop
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Hint("Not checked on ${dome.label} domes yet, so the dome keys are a guess.", Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            PlateButton("Check the lights", onDomeLights)
-        }
+    // the keys are a guess until this dome shape has been checked once; the check and the unmapped bits are a page away
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Hint(
+            if (build.line.astromech && dome !in checks) "Not checked on ${dome.label} domes yet, so the dome keys are a guess."
+            else "The light check and the unmapped bits are in the Workshop.",
+            Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        PlateButton(if (build.line.astromech && dome !in checks) "Check the lights" else "Dome lights", onDomeLights)
     }
     Spacer(Modifier.height(8.dp))
 }
@@ -225,7 +300,7 @@ internal fun DomeLightsScreen(vm: DroidViewModel) {
         val c = check
         when {
             c != null -> { Spacer(Modifier.height(4.dp)); LightCheckPanel(c, vm) }
-            !build.line.astromech -> Hint("Which lights a BB's head shows isn't known, so all three bits are on the Droid screen.")
+            !build.line.astromech -> Hint("Which lights a BB's head shows isn't known, so all three bits are among the light keys.")
             else -> {
                 val checked = dome in checks
                 Hint(

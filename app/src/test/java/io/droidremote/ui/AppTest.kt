@@ -38,7 +38,7 @@ class AppTest : UiHarness() {
         // the app opens on the droid itself
         rule.onNode(hasText("Droid") and isSelectable()).assertIsSelected()
         rule.onNodeWithContentDescription("Drawing of R5-K7", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Sounds").performClick(); idle()
+        rule.onNodeWithText("Sound & light").performClick(); idle()
         rule.onNodeWithContentDescription("Volume").assertIsDisplayed()
         rule.onNode(hasText("Drive") and isSelectable()).performClick(); idle()
         rule.onNodeWithContentDescription("Drive stick").assertIsDisplayed()

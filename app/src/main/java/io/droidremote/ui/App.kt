@@ -61,7 +61,7 @@ import io.droidremote.ble.LinkState
 enum class Dest(val title: String, val glyph: Glyph? = null) {
     Droid("Droid", Glyph.Droid),
     Drive("Drive", Glyph.Drive),
-    Sounds("Sounds", Glyph.Sounds),
+    Sounds("Sound & light", Glyph.Sounds),
     Routines("Routines", Glyph.Routines),
     Workshop("Workshop", Glyph.Workshop),
     Droids("Your droids"),
@@ -147,9 +147,9 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, start: Dest? = null, request
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         screens.SaveableStateProvider(shown) {
                             when (shown) {
-                                Dest.Droid -> DroidScreen(vm, onClaim = claimOrAsk, onShare = { page = Dest.Share }, onDomeLights = { page = Dest.DomeLights })
+                                Dest.Droid -> DroidScreen(vm, onClaim = claimOrAsk, onShare = { page = Dest.Share })
                                 Dest.Drive -> DriveScreen(vm, onTune = { page = Dest.Sticks }, onClaim = claimOrAsk)
-                                Dest.Sounds -> SoundScreen(vm)
+                                Dest.Sounds -> SoundScreen(vm, onDomeLights = { page = Dest.DomeLights })
                                 Dest.Share -> ShareScreen(vm)
                                 Dest.DomeLights -> DomeLightsScreen(vm)
                                 Dest.Routines -> RoutinesScreen(vm) { page = Dest.RoutineEdit }

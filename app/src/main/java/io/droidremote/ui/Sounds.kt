@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,7 +34,8 @@ import io.droidremote.protocol.AUDIO_GROUPS
 import kotlin.math.roundToInt
 
 /*
- * Sounds. The chip holds twelve banks of up to six tracks. Pick a bank from the grid and one set of keys
+ * Sound & light: two sides under one tab, switched at the top. Lights are the keys in DroidScreen.kt's
+ * LightKeys. Sounds: the chip holds twelve banks of up to six tracks. Pick a bank from the grid and one set of keys
  * plays from it, where there used to be a row of the same seven keys for every bank down a long scroll.
  */
 
@@ -44,7 +46,20 @@ private val BANK_KEYS = mapOf(
 )
 
 @Composable
-internal fun SoundScreen(vm: DroidViewModel) {
+internal fun SoundScreen(vm: DroidViewModel, onDomeLights: () -> Unit) {
+    var lights by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Selector(listOf(false to "Sounds", true to "Lights"), lights, { lights = it }, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
+        if (lights) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { LightKeys(vm, onDomeLights) }
+        } else {
+            SoundKeys(vm, Modifier.weight(1f).fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun SoundKeys(vm: DroidViewModel, modifier: Modifier) {
     val volume by vm.volume.collectAsState()
     var bank by rememberSaveable { mutableIntStateOf(1) }
     val banks: @Composable () -> Unit = {
@@ -52,7 +67,7 @@ internal fun SoundScreen(vm: DroidViewModel) {
         Text("Sound bank", Modifier.padding(top = 4.dp, bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
         ChoiceGrid(AUDIO_GROUPS.map { (g, _) -> g to (BANK_KEYS[g] ?: "Bank $g") }, bank, { bank = it }, columns = 3)
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier) {
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(1.1f).fillMaxHeight().verticalScroll(rememberScrollState())) { banks() }

@@ -79,6 +79,9 @@ enum class MixMode {
 /** A direction key in button mode. */
 enum class Pad { FORWARD, BACK, LEFT, RIGHT }
 
+/** The routines on the Droid screen until the owner picks their own; none of them drives the droid off. */
+private val DEFAULT_DROID_ROUTINES = listOf("Look around", "Shelf chatter", "Happy wiggle", "Alarm")
+
 data class Settings(
     val maxPower: Float = 0.8f,
     val domePower: Float = 0.8f,
@@ -205,6 +208,12 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
             ?: RoutineDraft.open(_routines.value, PRESET_ROUTINES.keys.first())!!,
     )
     val draft: StateFlow<RoutineDraft> = _draft
+
+    // ---- the routines given a key on the Droid screen, by name, in the order they were picked ----
+    private val _droidRoutines = MutableStateFlow(
+        prefs.getString("droid_routines", null)?.let { s -> s.split('\n').filter { it.isNotBlank() } } ?: DEFAULT_DROID_ROUTINES,
+    )
+    val droidRoutines: StateFlow<List<String>> = _droidRoutines
 
     private val _beaconActive = MutableStateFlow<String?>(null)
     val beaconActive: StateFlow<String?> = _beaconActive
@@ -1085,6 +1094,8 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         val saved = book.save(d.name, d.text, d.replacing(book))
         _routines.value = saved
         prefs.edit { putString("routines", saved.encode()) }
+        // a renamed routine keeps its key on the Droid screen
+        d.replacing(book)?.let { old -> setDroidRoutines(_droidRoutines.value.map { if (it.equals(old.trim(), ignoreCase = true)) d.name.trim() else it }) }
         setDraft(RoutineDraft(d.name.trim(), d.text, d.name.trim()))
         log("Saved routine ${d.name.trim()}")
         return true
@@ -1097,8 +1108,22 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         val left = book.delete(name)
         _routines.value = left
         prefs.edit { putString("routines", left.encode()) }
+        pinRoutine(name, false)
         setDraft(left.saved.firstOrNull()?.let { RoutineDraft.open(left, it.name) } ?: RoutineDraft.new(left))
         log("Deleted routine $name")
+    }
+
+    private fun setDroidRoutines(names: List<String>) {
+        if (names == _droidRoutines.value) return
+        _droidRoutines.value = names
+        prefs.edit { putString("droid_routines", names.joinToString("\n")) }
+    }
+
+    /** Give a preset or one of the owner's routines a key on the Droid screen, or take it away. */
+    fun pinRoutine(name: String, on: Boolean) {
+        val n = _routines.value.find(name)?.name ?: name.trim()
+        val rest = _droidRoutines.value.filterNot { it.equals(n, ignoreCase = true) }
+        setDroidRoutines(if (on) rest + n else rest)
     }
 
     /** Run a preset or saved routine once. */
