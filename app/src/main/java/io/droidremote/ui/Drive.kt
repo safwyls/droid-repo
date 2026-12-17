@@ -302,7 +302,7 @@ private fun DriveControls(vm: DroidViewModel, modifier: Modifier, onTune: () -> 
                 GlyphIcon(Glyph.Tune, tint = Batuu.Canvas)
             }
         }
-        if (parked) Hint("Wheels locked so it stays put. The dome, sounds and lights still work.", Modifier.padding(top = 6.dp))
         if (!sideways) TopSpeed(vm)
+        // Nothing appears here when parked, so the rows never move: the lit key, the top bar and the locked stick say it.
     }
 }

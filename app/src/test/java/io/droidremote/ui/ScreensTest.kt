@@ -202,9 +202,13 @@ class DriveTabTest : UiHarness() {
 
     @Test fun parkedLocksTheSticks() {
         make(); show(Dest.Drive)
+        val speedAt = { rule.onNodeWithText("Top speed").fetchSemanticsNode().boundsInRoot.top }
+        val before = speedAt()
         rule.onNodeWithText("Parked").performClick(); idle()
         assertTrue(vm.roster.value.active!!.parked)
-        rule.onNodeWithText("Wheels locked", substring = true).assertIsDisplayed()
+        // nothing is added above the speed bar when parking, so it stays where it was
+        rule.onNodeWithText("Wheels locked", substring = true).assertDoesNotExist()
+        assertEquals(before, speedAt())
         rule.onNodeWithContentDescription("Drive stick, locked while parked").assertIsDisplayed()
         rule.onNodeWithText("Not connected, parked").assertIsDisplayed()
         connect()
@@ -366,7 +370,10 @@ class DroidTabTest : UiHarness() {
         assertEquals(RUnitLed.ALL, vm.ledsOn.value and RUnitLed.ALL)
         rule.onNodeWithText("All lights").performScrollTo().performClick(); idle()
         assertEquals(0, vm.ledsOn.value and RUnitLed.ALL)
-        tapFirst("Freeze animation"); tapFirst("Auto")
+        // the port's two lights are named for what's plugged in; with no build sheet that's unknown
+        rule.onNodeWithText("Left port").performScrollTo().performClick(); idle()
+        assertEquals(RUnitLed.ACCESSORY_LEFT, vm.ledsOn.value and RUnitLed.ACCESSORY_LEFT)
+        tapFirst("Freeze"); tapFirst("Auto")
         assertTrue(link.has(Frames.enableHeadLeds(0xFF)))
         val fig = rule.onNodeWithContentDescription("Drawing of R5-K7", substring = true)
         fig.performCustomAccessibilityActionWithLabel("Play a sound")
@@ -403,7 +410,12 @@ class DroidTabTest : UiHarness() {
 
     @Test fun shareFromTheDroidScreen() {
         make(roster(build = DroidBuild().toggle(io.droidremote.roster.Accessory.DETAIL))); show(Dest.Droid)
-        tapFirst("Share")
+        // the share key sits on the picture, in the backdrop's top corner beside the droid, not down among the keys
+        val drawing = rule.onNodeWithContentDescription("Drawing of R5-K7", substring = true).fetchSemanticsNode().boundsInRoot
+        val key = rule.onNodeWithContentDescription("Share").fetchSemanticsNode().boundsInRoot
+        assertTrue(key.bottom < drawing.center.y && key.left > drawing.center.x)
+        rule.onNodeWithText("Share").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Share").performClick(); idle()
         rule.onNodeWithText("Share your droid").assertIsDisplayed()
         val card = rule.onNodeWithContentDescription("Card for R5-K7", substring = true)
         card.assertIsDisplayed()
@@ -417,7 +429,7 @@ class DroidTabTest : UiHarness() {
         val sent = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
         assertTrue(sent != null || rule.onAllNodesWithText("Couldn't make the picture", substring = true).fetchSemanticsNodes().isNotEmpty())
         back()
-        rule.onNodeWithText("Share").assertExists()
+        rule.onNodeWithContentDescription("Share").assertExists()
     }
 
     @Test fun theCardIsSentAsAPicture() {

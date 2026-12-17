@@ -471,7 +471,7 @@ fun Hint(text: String, modifier: Modifier = Modifier) =
 fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
 
 /** The app's own small icons, drawn as strokes on a 24-unit grid so they sit with the stencil type. */
-enum class Glyph { Droid, Drive, Sounds, Routines, Workshop, Back, Forward, Down, Up, Tune }
+enum class Glyph { Droid, Drive, Sounds, Routines, Workshop, Back, Forward, Down, Up, Tune, Share }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, size: Dp = 24.dp) {
@@ -517,6 +517,11 @@ fun GlyphIcon(glyph: Glyph, modifier: Modifier = Modifier, tint: Color = LocalCo
             Glyph.Tune -> {
                 line(4f, 8f, 20f, 8f); line(4f, 16f, 20f, 16f)
                 drawCircle(tint, 2.8f * u, Offset(9f * u, 8f * u)); drawCircle(tint, 2.8f * u, Offset(15f * u, 16f * u))
+            }
+            // the usual share mark: one point sent out to two
+            Glyph.Share -> {
+                line(7f, 12f, 17f, 6f); line(7f, 12f, 17f, 18f)
+                drawCircle(tint, 3f * u, Offset(6.5f * u, 12f * u)); drawCircle(tint, 3f * u, Offset(17.5f * u, 5.5f * u)); drawCircle(tint, 3f * u, Offset(17.5f * u, 18.5f * u))
             }
         }
     }

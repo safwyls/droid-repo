@@ -1,6 +1,7 @@
 package io.droidremote.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -33,6 +35,7 @@ import io.droidremote.DroidViewModel
 import io.droidremote.LightCheck
 import io.droidremote.ble.LinkState
 import io.droidremote.protocol.RUnitLed
+import io.droidremote.roster.Accessory
 import io.droidremote.roster.DOME_LIGHT_BITS
 import io.droidremote.roster.DomeLights
 import io.droidremote.roster.DroidBuild
@@ -70,8 +73,9 @@ internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () ->
         }
     }
     val stage: @Composable (Modifier, Modifier) -> Unit = { m, figure ->
+      Box(m) {
         DroidStage(
-            build, m.plate(Batuu.StoneDeep, 12.dp), figure = figure,
+            build, Modifier.fillMaxSize().plate(Batuu.StoneDeep, 12.dp), figure = figure,
             description = "Drawing of ${active.name}. Swipe across it to turn the dome, or use the actions.",
             lit = on,
             onDomeDrag = vm::setDome,
@@ -83,6 +87,14 @@ internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () ->
                 else -> z.ledMask?.let(vm::toggleLed)
             }
         }
+        // sharing is about the picture, so its key sits on the picture; not while the build is being edited
+        if (draft == null) {
+            KeyCap(
+                onShare, Modifier.align(Alignment.TopEnd).padding(8.dp).semantics { contentDescription = "Share" },
+                contentAlignment = Alignment.Center,
+            ) { GlyphIcon(Glyph.Share, tint = Batuu.Canvas) }
+        }
+      }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth > maxHeight) {
@@ -128,11 +140,14 @@ private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild,
     Spacer(Modifier.height(10.dp))
     DomeKeys(vm, Modifier.fillMaxWidth())
     Spacer(Modifier.height(8.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PlateButton("Chatter", { vm.playRandom(1) }, tone = Tone.Bone)
-        PlateButton("Happy", { vm.playRandom(2) }, tone = Tone.Bone)
-        if (accessory != null) PlateButton(if (accessory == 12) "Fire jets" else "Fire blasters", vm::fireAccessory, tone = Tone.Ochre)
-        PlateButton("Share", onShare)
+    // every row below is the full width in equal shares, so the keys line up down the screen
+    val gap = Arrangement.spacedBy(8.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
+        PlateButton("Chatter", { vm.playRandom(1) }, Modifier.weight(1f), tone = Tone.Bone, center = true)
+        PlateButton("Happy", { vm.playRandom(2) }, Modifier.weight(1f), tone = Tone.Bone, center = true)
+        if (accessory != null) {
+            PlateButton(if (accessory == 12) "Fire jets" else "Fire blasters", vm::fireAccessory, Modifier.weight(1f), tone = Tone.Ochre, center = true)
+        }
     }
 
     Heading("Lights")
@@ -141,7 +156,7 @@ private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild,
     // Each light where the check saw it, left to right; lights the dome doesn't show are left off.
     val spots = if (build.line.astromech) DomeLights.spots(dome, checks) else DOME_LIGHT_BITS.associateWith { LightSpot.MID }
     val shown = DOME_LIGHT_BITS.filter { spots[it] != LightSpot.NONE }.sortedBy { spots[it]!!.ordinal }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
         shown.forEach { bit ->
             val spot = spots.getValue(bit)
             // two lights the owner saw in the same spot get their bit number to tell them apart
@@ -154,30 +169,40 @@ private fun DroidKeys(vm: DroidViewModel, active: SavedDroid, build: DroidBuild,
         }
         repeat(3 - shown.size) { Spacer(Modifier.weight(1f)) }
     }
+    Spacer(Modifier.height(8.dp))
+    // the two lights in the accessory port, named for what's plugged into it
+    val port = when {
+        Accessory.JETS in build.accessories -> "jet"
+        Accessory.BLASTERS in build.accessories -> "blaster"
+        else -> "port"
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
+        LampToggle("Left $port", on and RUnitLed.ACCESSORY_LEFT != 0, Modifier.weight(1f)) { vm.toggleLed(RUnitLed.ACCESSORY_LEFT) }
+        LampToggle("Right $port", on and RUnitLed.ACCESSORY_RIGHT != 0, Modifier.weight(1f)) { vm.toggleLed(RUnitLed.ACCESSORY_RIGHT) }
+    }
+    Spacer(Modifier.height(8.dp))
+    // all of them at once, or handed back to the droid
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
+        val all = on and RUnitLed.ALL == RUnitLed.ALL
+        LampToggle("All lights", all, Modifier.weight(1f)) {
+            if (!all) vm.toggleLed(RUnitLed.ALL and on.inv()) else vm.toggleLed(on)
+        }
+        PlateButton("Auto", { vm.ledsAuto() }, Modifier.weight(1f), tone = Tone.Ochre, center = true)
+        PlateButton("Freeze", { vm.allLedsManual() }, Modifier.weight(1f), center = true)
+    }
+    Hint(
+        "Switching a light takes it out of the droid's own animation; Freeze stops the animation where it is and Auto hands every light back. " +
+            "The $port lights only show with a blaster or thruster plugged in.",
+        Modifier.padding(top = 6.dp),
+    )
     if (build.line.astromech && dome !in checks) {
         // the keys are a guess until this dome shape has been checked once; the check lives in the Workshop
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Hint("Not checked on ${dome.label} domes yet, so these keys are a guess.", Modifier.weight(1f))
+            Hint("Not checked on ${dome.label} domes yet, so the dome keys are a guess.", Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             PlateButton("Check the lights", onDomeLights)
         }
     }
-    Text("Accessory port", Modifier.padding(top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LampToggle("Left", on and RUnitLed.ACCESSORY_LEFT != 0, Modifier.weight(1f)) { vm.toggleLed(RUnitLed.ACCESSORY_LEFT) }
-        LampToggle("Right", on and RUnitLed.ACCESSORY_RIGHT != 0, Modifier.weight(1f)) { vm.toggleLed(RUnitLed.ACCESSORY_RIGHT) }
-        Spacer(Modifier.weight(1f))
-    }
-    Hint("Only lights with a blaster or thruster plugged in.", Modifier.padding(top = 2.dp))
-    Spacer(Modifier.height(8.dp))
-    SwitchRow("All lights", on and RUnitLed.ALL == RUnitLed.ALL, "Every dome and accessory light") { all ->
-        if (all) vm.toggleLed(RUnitLed.ALL and on.inv()) else if (on != 0) vm.toggleLed(on)
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PlateButton("Auto", { vm.ledsAuto() }, tone = Tone.Ochre)
-        PlateButton("Freeze animation", { vm.allLedsManual() })
-    }
-    Hint("Switching a light takes it out of the droid's own animation. Auto hands them all back.", Modifier.padding(top = 6.dp))
     Spacer(Modifier.height(8.dp))
 }
 
@@ -277,15 +302,11 @@ internal fun LightCheckPanel(c: LightCheck, vm: DroidViewModel) {
 
 @Composable
 internal fun LampToggle(label: String, lit: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    // The lamp sits beside its key, as on every other latching key in the app.
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Lamp(lit, Batuu.Ochre, 8.dp, Modifier.padding(bottom = 6.dp))
-        Spacer(Modifier.width(6.dp))
-        KeyCap(
-            onClick, Modifier.weight(1f).semantics { stateDescription = if (lit) "on" else "off" },
-            tone = Tone.Metal, latched = lit, role = Role.Switch, contentAlignment = Alignment.Center,
-        ) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = if (lit) Batuu.Canvas else Batuu.Dust, maxLines = 1)
-        }
+    // The lamp is on the key itself, like Parked on Drive, so a row of these lines up with the plain keys.
+    KeyCap(
+        onClick, modifier.semantics { stateDescription = if (lit) "on" else "off" },
+        tone = Tone.Metal, latched = lit, lamp = lit, lampColor = Batuu.Ochre, role = Role.Switch, contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (lit) Batuu.Canvas else Batuu.Dust, maxLines = 1)
     }
 }
