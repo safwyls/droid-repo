@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -331,14 +332,18 @@ class LandscapeTest : UiHarness() {
         rule.onNodeWithContentDescription("Drawing of R5-K7", substring = true).assertIsDisplayed()
         // the keys sit beside the drawing rather than under it
         rule.onNodeWithContentDescription("Turn dome left").assertIsDisplayed()
-        tapFirst("Left")
-        assertEquals(DOME_LIGHT_BITS.first(), vm.ledsOn.value and DOME_LIGHT_BITS.first())
+        connect()
+        rule.onNodeWithContentDescription("Run Look around").performScrollTo().performClick(); idle()
+        assertEquals("Look around", vm.routineRunning.value)
     }
 
     @Test fun soundsSideways() {
         make(); show(Dest.Sounds)
         rule.onNodeWithText("Market").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Track 6").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Track 6").performScrollTo().assertIsDisplayed()
+        tap("Lights")
+        tapFirst("Left")
+        assertEquals(DOME_LIGHT_BITS.first(), vm.ledsOn.value and DOME_LIGHT_BITS.first())
     }
 
     @Test fun shareSideways() {
@@ -381,18 +386,14 @@ class SoundTabTest : UiHarness() {
         rule.onNodeWithContentDescription("Random from Thruster accessory").performScrollTo().performClick(); idle()
         assertTrue(link.has(Frames.playRandom(12)))
     }
-}
 
-@OptIn(ExperimentalTestApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = PHONE)
-class DroidTabTest : UiHarness() {
-    @Test fun lightsAndFigure() {
-        make(); show(Dest.Droid); connect()
-        rule.onNodeWithText("This drawing is a guess", substring = true).assertIsDisplayed()
+    @Test fun theLightsAreTheOtherSide() {
+        make(); show(Dest.Sounds); connect()
+        tap("Lights")
+        rule.onNodeWithContentDescription("Volume").assertDoesNotExist()
         tapFirst("Left")
         assertEquals(DOME_LIGHT_BITS.first(), vm.ledsOn.value and DOME_LIGHT_BITS.first())
-        // the probe keys for unmapped bits live in the Workshop now
+        // the probe keys for unmapped bits live in the Workshop
         rule.onNodeWithText("Bit 32").assertDoesNotExist()
         rule.onNodeWithText("All lights").performScrollTo().performClick(); idle()
         assertEquals(RUnitLed.ALL, vm.ledsOn.value and RUnitLed.ALL)
@@ -403,6 +404,55 @@ class DroidTabTest : UiHarness() {
         assertEquals(RUnitLed.ACCESSORY_LEFT, vm.ledsOn.value and RUnitLed.ACCESSORY_LEFT)
         tapFirst("Freeze"); tapFirst("Auto")
         assertTrue(link.has(Frames.enableHeadLeds(0xFF)))
+        // and back to the sounds, where they were left
+        tap("Sounds")
+        rule.onNodeWithContentDescription("Volume").assertIsDisplayed()
+        rule.onNodeWithText("All lights").assertDoesNotExist()
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+class DroidTabTest : UiHarness() {
+    @Test fun routineKeys() {
+        make(); show(Dest.Droid); connect()
+        // the light keys moved to Sound & light; routines sit here in their place
+        rule.onNodeWithText("All lights").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Run Look around").performScrollTo().performClick(); idle()
+        assertEquals("Look around", vm.routineRunning.value)
+        // the running one is its own stop key
+        rule.onNodeWithContentDescription("Stop Look around").performScrollTo().performClick(); idle()
+        assertNull(vm.routineRunning.value)
+        // Patrol drives the droid off, so it isn't here until it's picked
+        rule.onNodeWithContentDescription("Run Patrol").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Choose routines").performScrollTo().performClick(); idle()
+        rule.onNodeWithText("None yet. Write one", substring = true).assertExists()
+        rule.onNode(hasText("Patrol") and isToggleable()).performClick(); idle()
+        rule.onNode(hasText("Alarm") and isToggleable()).performClick(); idle()
+        rule.onNodeWithText("Done").performClick(); idle()
+        assertEquals(listOf("Look around", "Shelf chatter", "Happy wiggle", "Patrol"), vm.droidRoutines.value)
+        rule.onNodeWithContentDescription("Run Patrol").assertExists()
+        rule.onNodeWithContentDescription("Run Alarm").assertDoesNotExist()
+        // one of the owner's own goes there the same way, follows a rename, and goes when it's deleted
+        vm.newRoutine(); vm.setDraftName("Greet"); vm.setDraftText("sound 1\n"); assertTrue(vm.saveDraft())
+        rule.onNodeWithContentDescription("Choose routines").performScrollTo().performClick(); idle()
+        rule.onNode(hasText("Greet") and isToggleable()).performClick(); idle()
+        rule.onNodeWithText("Done").performClick(); idle()
+        rule.onNodeWithContentDescription("Run Greet").assertExists()
+        vm.setDraftName("Hello"); assertTrue(vm.saveDraft()); idle()
+        rule.onNodeWithContentDescription("Run Hello").assertExists()
+        // the choice is kept between launches
+        assertEquals(vm.droidRoutines.value, DroidViewModel(app, io.droidremote.FakeHardware()).droidRoutines.value)
+        vm.deleteDraft(); idle()
+        rule.onNodeWithContentDescription("Run Hello").assertDoesNotExist()
+        listOf("Look around", "Shelf chatter", "Happy wiggle", "Patrol").forEach { vm.pinRoutine(it, false) }; idle()
+        rule.onNodeWithText("None picked.", substring = true).assertExists()
+    }
+
+    @Test fun theFigure() {
+        make(); show(Dest.Droid); connect()
+        rule.onNodeWithText("This drawing is a guess", substring = true).assertIsDisplayed()
         val fig = rule.onNodeWithContentDescription("Drawing of R5-K7", substring = true)
         fig.performCustomAccessibilityActionWithLabel("Play a sound")
         assertTrue(link.has(Frames.playRandom(1)))
@@ -423,7 +473,7 @@ class DroidTabTest : UiHarness() {
         tapFirst("Fill in its build")
         assertTrue(vm.buildEdit.value!!.inPlace)
         rule.onNodeWithText("Build sheet").assertDoesNotExist()
-        rule.onNodeWithText("Sounds").assertIsDisplayed()
+        rule.onNodeWithText("Sound & light").assertIsDisplayed()
         rule.onNodeWithContentDescription("Center dome").assertDoesNotExist()
         tapFirst("C")
         rule.onNodeWithText("Save build").performClick(); idle()
@@ -487,7 +537,7 @@ class DroidTabTest : UiHarness() {
     }
 
     @Test fun domeLightCheck() {
-        make(roster(build = DroidBuild())); show(Dest.Droid)
+        make(roster(build = DroidBuild())); show(Dest.Sounds); tap("Lights")
         rule.onNodeWithText("Not checked on", substring = true).assertExists()
         // the check is a Workshop page, a key away from the lights it sorts out
         tapFirst("Check the lights")
@@ -506,7 +556,7 @@ class DroidTabTest : UiHarness() {
         tapFirst("Save")
         rule.onNodeWithText("Checked on", substring = true).assertExists()
         tapFirst("Check again"); tapFirst("Cancel")
-        // once checked, the Droid screen stops calling its keys a guess
+        // once checked, the light keys stop being called a guess
         back()
         rule.onNodeWithText("Not checked on", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Check the lights").assertDoesNotExist()
@@ -522,7 +572,7 @@ class DroidTabTest : UiHarness() {
     }
 
     @Test fun bbShowsEveryBit() {
-        make(Roster(listOf(io.droidremote.roster.SavedDroid(BB, "BB", 0x02, build = DroidBuild.defaultFor(DroidLine.BB))), BB)); show(Dest.Droid)
+        make(Roster(listOf(io.droidremote.roster.SavedDroid(BB, "BB", 0x02, build = DroidBuild.defaultFor(DroidLine.BB))), BB)); show(Dest.Sounds); tap("Lights")
         rule.onNodeWithText("Bit ${DOME_LIGHT_BITS.first()}").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Check the lights").assertDoesNotExist()
     }
@@ -541,7 +591,7 @@ class DroidTabTest : UiHarness() {
         make(roster(build = DroidBuild()))
         val dome = DroidBuild().domeStyle
         prefs.edit().putString("dome_lights", io.droidremote.roster.DomeLights.encode(mapOf(dome to DOME_LIGHT_BITS.associateWith { io.droidremote.roster.LightSpot.MID }))).commit()
-        make(null); show(Dest.Droid)
+        make(null); show(Dest.Sounds); tap("Lights")
         rule.onNodeWithText("Middle (${DOME_LIGHT_BITS.first()})").performScrollTo().assertIsDisplayed()
     }
 }
@@ -715,9 +765,9 @@ class BeaconsConsoleSetupTest : UiHarness() {
             tap(row)
             rule.onNodeWithText(onPage).assertExists()
             // a page has no navigation bar, only its back key
-            rule.onNodeWithText("Sounds").assertDoesNotExist()
+            rule.onNodeWithText("Sound & light").assertDoesNotExist()
             back()
-            rule.onNodeWithText("Sounds").assertIsDisplayed()
+            rule.onNodeWithText("Sound & light").assertIsDisplayed()
         }
     }
 
