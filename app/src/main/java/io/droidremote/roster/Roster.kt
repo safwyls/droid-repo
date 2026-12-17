@@ -34,6 +34,17 @@ data class SavedDroid(
      */
     val scriptMoves: Map<Int, Boolean> = emptyMap(),
 ) {
+    /**
+     * False for a droid built on paper before the real one was claimed: it has a name and a build but no
+     * Bluetooth address yet, only a stand-in id, so there is nothing to connect to.
+     */
+    val claimed: Boolean get() = !address.startsWith(PLAN_PREFIX)
+
+    companion object {
+        /** Starts the stand-in id of a droid that hasn't been claimed; no Bluetooth address can start this way. */
+        const val PLAN_PREFIX = "plan:"
+    }
+
     /** Scripts seen to stay put, so they can run while parked. */
     val stillScripts: Set<Int> get() = scriptMoves.filterValues { !it }.keys
 

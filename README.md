@@ -81,7 +81,9 @@ The tests can't stand in for the droid itself. These parts are the least certain
 
 **Your droids** lists every droid you've claimed. Open it by tapping the droid's name at the top of any screen, or from the Workshop. Each one keeps its own name, start power, wheel and dome wiring switches, and volume. Selecting a droid loads its calibration. Stick feel (deadzone, response, top speed, ramps) applies to every droid. The app drives one droid at a time.
 
-To add one, tap **Claim a droid**:
+No droid to hand yet? **Build one first** adds a droid from its build sheet alone: it gets a suggested name (rename it from the list), shows on the Droid screen and can be shared as a card, but there is nothing to connect to. Its key on the bar and in the list reads **Claim it**; claiming a real droid from there gives that droid the name and build you already chose, in place of the stand-in.
+
+To add a real one, tap **Claim a droid**:
 
 1. **Find:** a scanner shows droids in range. Closer droids sit nearer the centre, and droids you've already claimed show in green.
 2. **Identify:** the app links to the droid. Make it chirp or flash its lights to check it's the one you meant.
