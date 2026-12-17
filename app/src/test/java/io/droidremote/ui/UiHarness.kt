@@ -49,8 +49,9 @@ abstract class UiHarness {
         return vm
     }
 
-    fun show(tab: Int, permissionsOk: Boolean = true, onPermissions: () -> Unit = {}) {
-        rule.setContent { DroidRemoteTheme { App(vm, permissionsOk, initialTab = tab, requestPermissions = onPermissions) } }
+    /** The app, opened on [start]; null opens it where a launch would. */
+    fun show(start: Dest?, permissionsOk: Boolean = true, onPermissions: () -> Unit = {}) {
+        rule.setContent { DroidRemoteTheme { App(vm, permissionsOk, start = start, requestPermissions = onPermissions) } }
         rule.waitForIdle()
     }
 
@@ -62,7 +63,7 @@ abstract class UiHarness {
     /** The node with this text, scrolled into view in whichever list holds it. */
     fun SemanticsNodeInteractionsProvider.find(text: String, substring: Boolean = false): SemanticsNodeInteraction {
         val m = hasText(text, substring = substring)
-        // try each scrolling container (the tab rail scrolls too) until one brings the node in
+        // try each scrolling container until one brings the node in
         val n = onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
         for (i in 0 until n) if (runCatching { onAllNodes(hasScrollAction())[i].performScrollToNode(m) }.isSuccess) break
         return onNodeWithText(text, substring = substring)

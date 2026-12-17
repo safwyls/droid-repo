@@ -14,7 +14,7 @@ import io.droidremote.roster.Slot
 
 /*
  * Part art: one SVG per part shape. The app ships Sam's drawings of every astromech part (assets/part-art);
- * an owner can load their own over any of them in Setup → Part art.
+ * an owner can load their own over any of them in Workshop → Part art.
  *
  * Conventions, read from the SVG:
  *  - every file is drawn to the same scale, the bundled set's. The droid's size comes from the parts.

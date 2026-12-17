@@ -72,6 +72,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 
 /*
  * Controls are vintage keyboard keys (Andor's "big, chunky button" brief): a face that rides on a
@@ -459,6 +469,106 @@ fun Hint(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = Batuu.Dust)
 
 fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
+
+/** The app's own small icons, drawn as strokes on a 24-unit grid so they sit with the stencil type. */
+enum class Glyph { Drive, Sounds, Lights, Routines, Workshop, Back, Forward, Down, Up, Tune }
+
+@Composable
+fun GlyphIcon(glyph: Glyph, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, size: Dp = 24.dp) {
+    Canvas(modifier.size(size)) {
+        val u = this.size.minDimension / 24f
+        val w = 2f * u
+        val stroke = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(tint, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), w, StrokeCap.Round)
+        fun bend(vararg p: Float) = drawPath(
+            Path().apply { moveTo(p[0] * u, p[1] * u); for (i in 2 until p.size step 2) lineTo(p[i] * u, p[i + 1] * u) }, tint, style = stroke,
+        )
+        when (glyph) {
+            // a stick seen from above
+            Glyph.Drive -> { drawCircle(tint, 9f * u, center, style = stroke); drawCircle(tint, 3.6f * u, center) }
+            Glyph.Sounds -> { line(4f, 10f, 4f, 14f); line(9.3f, 6f, 9.3f, 18f); line(14.7f, 9f, 14.7f, 15f); line(20f, 4f, 20f, 20f) }
+            Glyph.Lights -> {
+                drawCircle(tint, 4f * u, center)
+                for (i in 0 until 8) {
+                    val a = i * (PI / 4).toFloat()
+                    line(12f + 7.2f * cos(a), 12f + 7.2f * sin(a), 12f + 10f * cos(a), 12f + 10f * sin(a))
+                }
+            }
+            Glyph.Routines -> listOf(6f, 12f, 18f).forEach { y -> drawCircle(tint, 1.4f * u, Offset(4.5f * u, y * u)); line(9f, y, 20f, y) }
+            // a hex nut
+            Glyph.Workshop -> {
+                val hex = Path().apply {
+                    for (i in 0 until 6) {
+                        val a = i * (PI / 3).toFloat()
+                        val x = (12f + 9.5f * cos(a)) * u
+                        val y = (12f + 9.5f * sin(a)) * u
+                        if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    }
+                    close()
+                }
+                drawPath(hex, tint, style = stroke)
+                drawCircle(tint, 3.6f * u, center, style = stroke)
+            }
+            Glyph.Back -> bend(15f, 5f, 8f, 12f, 15f, 19f)
+            Glyph.Forward -> bend(9f, 5f, 16f, 12f, 9f, 19f)
+            Glyph.Down -> bend(6f, 9f, 12f, 15f, 18f, 9f)
+            Glyph.Up -> bend(6f, 15f, 12f, 9f, 18f, 15f)
+            Glyph.Tune -> {
+                line(4f, 8f, 20f, 8f); line(4f, 16f, 20f, 16f)
+                drawCircle(tint, 2.8f * u, Offset(9f * u, 8f * u)); drawCircle(tint, 2.8f * u, Offset(15f * u, 16f * u))
+            }
+        }
+    }
+}
+
+/** A titled panel of menu rows. */
+@Composable
+fun MenuGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(title, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = Batuu.Ochre)
+    Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 10.dp), content = content)
+}
+
+/** One line of a menu: what it is, what it's set to, and a chevron because it opens a page. */
+@Composable
+fun MenuRow(title: String, summary: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = Batuu.Canvas)
+            if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall, color = Batuu.Dust, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        GlyphIcon(Glyph.Forward, tint = Batuu.Dust, size = 20.dp)
+    }
+}
+
+/**
+ * A section that stays folded until it's wanted, for the things most owners use once: the header says what's
+ * inside and, in [summary], how it stands, so it rarely needs opening just to check.
+ */
+@Composable
+fun Fold(title: String, summary: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth().plate(Batuu.Panel, 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = if (open) "Fold away" else "Open") { open = !open }
+                .semantics { stateDescription = if (open) "open" else "folded" }
+                .heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = Batuu.Canvas)
+                if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall, color = Batuu.Dust)
+            }
+            Spacer(Modifier.width(8.dp))
+            GlyphIcon(if (open) Glyph.Up else Glyph.Down, tint = Batuu.Dust, size = 20.dp)
+        }
+        if (open) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp), content = content)
+    }
+}
 
 /** One section of a [Dropdown]: an optional heading, then its choices as (value, label). */
 data class DropdownSection<T>(val heading: String?, val options: List<Pair<T, String>>)

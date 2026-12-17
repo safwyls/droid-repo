@@ -64,7 +64,7 @@ import io.droidremote.art.Backdrops
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The backdrop chosen in Setup, for every large drawing of the droid. */
+/** The backdrop chosen in the Workshop, for every large drawing of the droid. */
 val LocalBackdrop = compositionLocalOf { BackdropChoice(Backdrops.NONE) }
 
 /** The picture for [choice], loaded off the main thread; at once in previews, which draw a single frame. */
@@ -107,7 +107,7 @@ fun BackdropFill(choice: BackdropChoice, modifier: Modifier = Modifier, maxEdge:
 }
 
 /**
- * The droid with the backdrop chosen in Setup. The droid is drawn at [figure], the same size with or without a
+ * The droid with the backdrop chosen in the Workshop. The droid is drawn at [figure], the same size with or without a
  * backdrop, so it's as easy to tap. On one of the bundled photos the photo is zoomed and moved to fit it: the droid
  * stands on the photo's floor, and the scene is to scale for a real droid of its line (R2-D2's 1.09 m for an
  * astromech, BB-8's 67 cm). A photo of the owner's own has no scale, so it just fills the view.
@@ -160,15 +160,14 @@ fun DroidStage(
     }
 }
 
-/** Setup: pick a backdrop, or load your own photo. */
+/** Workshop, Backdrop: pick a backdrop, or load your own photo. */
 @Composable
 internal fun BackdropSection(vm: DroidViewModel) {
     val choice by vm.backdrop.collectAsState()
     val hasOwn by vm.hasOwnBackdrop.collectAsState()
     val note by vm.backdropNote.collectAsState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.importBackdrop(it) }
-    Heading("Backdrop")
-    Hint("The scene behind the droid on the Lights tab and the build sheet. The photos are Sam's, from Galaxy's Edge.")
+    Hint("The scene behind the droid on the Lights screen and the build sheet. The photos are Sam's, from Galaxy's Edge.")
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         BackdropTile("None", choice.id == Backdrops.NONE, { vm.setBackdrop(Backdrops.NONE) }) {
