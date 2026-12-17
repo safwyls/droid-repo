@@ -33,7 +33,7 @@ class ClaimScreenTest : UiHarness() {
     private fun press(text: String) { rule.onAllNodesWithText(text).onFirst().also { runCatching { it.performScrollTo() } }.performClick(); idle() }
 
     private fun start() {
-        make(Roster()); show(-1)
+        make(Roster()); show(null)
         press("Claim a droid")
         rule.onNodeWithText("Listening for droids").assertIsDisplayed()
     }
@@ -134,7 +134,7 @@ class ClaimScreenTest : UiHarness() {
     }
 
     @Test fun aClaimedDroidSaysSo() {
-        make(); show(0)
+        make(); show(Dest.Droids)
         press("Claim a droid")
         radio.find(io.droidremote.BB); idle()
         rule.onNodeWithText("Already yours. Tap to connect.").assertIsDisplayed()

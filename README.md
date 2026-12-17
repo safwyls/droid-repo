@@ -6,16 +6,18 @@ An Android controller for Galaxy's Edge Droid Depot droids, built on community r
 
 ## What it does
 
+Five screens sit on the bar along the bottom (a rail down the side when the phone is sideways): **Drive**, **Sounds**, **Lights**, **Routines** and **Workshop**. The droid's name and whether it's connected stay across the top; tap the name to pick another droid or claim one. Everything you set up rather than play with is in the Workshop, a short menu where each row shows what it's set to and opens a page of its own: your droids, motors and wiring, sticks, gamepad, backdrop, part art, beacons and the console. A routine that's running, or a beacon on air, shows in a strip above the bar on every screen, with its Stop.
+
 - **Drive**: two touch sticks (one stick: drive + dome; split: forward/back + steering; or tank: one wheel per stick), a big Stop key, a top-speed limit, calibrated start power, adjustable deadzone, response curve and ramps, plus gamepad support. A **Parked** key beside Stop locks the wheels, for a droid on a shelf: it's kept per droid across restarts, the wheel sticks lock, and the app holds back every wheel frame above zero speed, from the sticks, the gamepad, routines and the console, plus the droid's own scripts unless you've seen them stay put. Stops, the dome, sounds and lights still go through. **Buttons** mode lays the screen out like the droid's own remote: four direction keys (hold to drive at the remote's fixed speeds; two at once arc, like forward and left), two dome keys, a sound key and an accessory key that plays the jets' or blasters' sound from the chip and flashes their lights, going by the build sheet.
 
-The built-in reactions run inside the droid, so the app can't filter their motor commands or know in advance which ones roll the wheels, and nobody has published that. So it learns per droid: after a reaction plays unparked, the Routines tab asks whether the wheels moved. The lamp beside each reaction shows the answer (green stays put, red moves, dark not seen yet), and only green ones play while parked. Your own routines need none of this: drive steps are held while parked but dome, sound and light steps run, so **Shelf chatter** (dome, chirps and dome lights) works on a shelf as it is.
+The built-in reactions run inside the droid, so the app can't filter their motor commands or know in advance which ones roll the wheels, and nobody has published that. So it learns per droid: after a reaction plays unparked, the Routines tab's Reactions list asks whether the wheels moved. The lamp beside each reaction shows the answer (green stays put, red moves, dark not seen yet), and only green ones play while parked. Your own routines need none of this: drive steps are held while parked but dome, sound and light steps run, so **Shelf chatter** (dome, chirps and dome lights) works on a shelf as it is.
 - **Sound**: volume (0–31), random track from any of the 12 audio groups, or a specific track. How many tracks a group holds depends on the personality chip, and a track the chip doesn't have plays nothing; groups 9 and 10 are usually empty. Press and hold a silent track to grey it out for that chip.
 - **Build sheet**: pick the droid's line, part shapes, colors and accessories, and the app draws it to match.
-- **Backdrop**: the droid stands in one of six scenes from Galaxy's Edge, from the Falcon's corridor to the Star Destroyer hangar in Rise of the Resistance, on the Lights tab and the build sheet. The droid keeps its usual size, so it's as easy to tap; the photo is zoomed and moved to fit it, so the droid stands on the photo's floor and the scene is to scale for a real droid of its line: an R or A-LT as tall as R2-D2 (1.09 m), a C as tall as Chopper (1.04 m), a BB as tall as BB-8 (67 cm). Each photo carries the spot on its floor where the droid stands and how tall an inch is there, worked out from the horizon and things of known size (the crate by the Falcon's doorway, the barriers, the landing-gear chocks, the stormtroopers). Setup → Backdrop picks a scene, none, or a photo of your own; your own has no scale to go by, so it just fills the view.
+- **Backdrop**: the droid stands in one of six scenes from Galaxy's Edge, from the Falcon's corridor to the Star Destroyer hangar in Rise of the Resistance, on the Lights tab and the build sheet. The droid keeps its usual size, so it's as easy to tap; the photo is zoomed and moved to fit it, so the droid stands on the photo's floor and the scene is to scale for a real droid of its line: an R or A-LT as tall as R2-D2 (1.09 m), a C as tall as Chopper (1.04 m), a BB as tall as BB-8 (67 cm). Each photo carries the spot on its floor where the droid stands and how tall an inch is there, worked out from the horizon and things of known size (the crate by the Falcon's doorway, the barriers, the landing-gear chocks, the stormtroopers). Workshop → Backdrop picks a scene, none, or a photo of your own; your own has no scale to go by, so it just fills the view.
 - **Lights**: dome and accessory lights on and off from keys, or handed back to the droid's own animation. A light check finds which lights each dome shows, and where. Above the keys, tap the drawn droid to turn its dome, play a sound or light its jets and blasters.
-- **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops). **Run** lists the presets and your own routines; tap Run to play one once. **Edit** picks a routine from a drop-down list, lets you change it, test it as it stands and save it. Presets stay as they ship, so saving one makes your own copy. Run also lists the droid's built-in park-reaction scripts.
-- **Beacons**: the phone broadcasts park location beacons or other-droid beacons, so the droid reacts the way it does in the park.
-- **Console**: send raw hex frames and see notifications (dome limit events, firmware info). This is how to probe unknown commands.
+- **Routines**: a small scripting language (drive, spin, dome, sound, LEDs, scripts, waits, loops). The tab lists your own routines, then the presets; tap Run to play one once. **Edit** opens a routine on the editor page, to change it, test it as it stands and save it; **New routine** starts an empty one. Presets stay as they ship, so theirs is **Copy**, and saving makes your own. **Reactions** lists the droid's built-in park-reaction scripts.
+- **Beacons** (in the Workshop): the phone broadcasts park location beacons or other-droid beacons, so the droid reacts the way it does in the park.
+- **Console** (in the Workshop): send raw hex frames and see notifications (dome limit events, firmware info). This is how to probe unknown commands.
 
 ## Install
 
@@ -61,7 +63,7 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 
 ## Tests
 
-`./gradlew testDebugUnitTest` runs 240 tests on the JVM. They check every frame byte-for-byte against the reference implementations, the roster, build sheet and part drawings, and the view model against a fake droid that records each frame it's sent (`FakeHardware` swaps in for Bluetooth). Robolectric runs every screen, the claim flow, the GATT link against mocked Bluetooth objects, and the activity's gamepad handling.
+`./gradlew testDebugUnitTest` runs 247 tests on the JVM. They check every frame byte-for-byte against the reference implementations, the roster, build sheet and part drawings, and the view model against a fake droid that records each frame it's sent (`FakeHardware` swaps in for Bluetooth). Robolectric runs every screen, the claim flow, the GATT link against mocked Bluetooth objects, and the activity's gamepad handling.
 
 `./gradlew koverHtmlReportDebug` writes a coverage report to `app/build/reports/kover/htmlDebug`. CI runs `koverVerifyDebug`, which fails the build below 80% of lines; it's at 90%.
 
@@ -70,13 +72,13 @@ Beacon manufacturer data (company 0x0183): location `0A 04 [loc 1-7] [minutes*12
 The tests can't stand in for the droid itself. These parts are the least certain:
 
 - **Byte 2 of motor frames.** pyDroidDepot sends `0x00` and the older WebBluetooth write-up sends `0x42`. Both are reported to work. If motors don't respond, try the other one in the console: `2942054600a0012c0000` spins the left wheel forward, and `29420546000000000000` stops it.
-- **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Setup → Drive dome as motor 2*.
+- **Dome.** It uses the multipurpose "rotate R head" command. If that does nothing on your unit, turn on *Workshop → Motors and wiring → Drive dome as motor 2*.
 - **Beacon reactions while connected.** Logging in turns off the droid's own advertising. Whether it still reacts to beacons while connected is unknown, so test beacons with the app disconnected.
-- **Wheel direction.** If arcade turning is mirrored, turn on *Setup → Swap left and right wheels*.
+- **Wheel direction.** If arcade turning is mirrored, turn on *Workshop → Motors and wiring → Swap left and right wheels*.
 
 ## Droids
 
-The Droids tab lists every droid you've claimed. Each one keeps its own name, start power, wheel and dome wiring switches, and volume. Selecting a droid loads its calibration. Stick feel (deadzone, response, top speed, ramps) applies to every droid. The app drives one droid at a time.
+**Your droids** lists every droid you've claimed. Open it by tapping the droid's name at the top of any screen, or from the Workshop. Each one keeps its own name, start power, wheel and dome wiring switches, and volume. Selecting a droid loads its calibration. Stick feel (deadzone, response, top speed, ramps) applies to every droid. The app drives one droid at a time.
 
 To add one, tap **Claim a droid**:
 
@@ -137,7 +139,7 @@ A BB unit's head sits on top of its sphere. The sheet's BB parts were drawn larg
 
 ### Your own drawings
 
-In **Setup → Part art**, load SVG files, or a ZIP of them, to replace any of the bundled drawings. Each file replaces one part shape everywhere it's drawn: the droid, the part tiles and the Lights tab. The files stay in the app's private storage. Turn them off with **Use my part drawings**, or remove them with **Remove all**; the bundled drawings come back.
+In **Workshop → Part art**, load SVG files, or a ZIP of them, to replace any of the bundled drawings. Each file replaces one part shape everywhere it's drawn: the droid, the part tiles and the Lights tab. The files stay in the app's private storage. Turn them off with **Use my part drawings**, or remove them with **Remove all**; the bundled drawings come back.
 
 The easiest start is to edit the bundled files. In each SVG:
 
@@ -200,31 +202,31 @@ BB heads and spheres carry no recolor classes: each file is one colorway. The sh
 
 ## Stick tuning
 
-In Setup:
+In Workshop → Sticks (the slider key beside the drive mode on the Drive tab opens it too):
 
 - **Drive like the remote (on by default):** past a third of its travel, the drive stick is one of eight buttons, each at one speed, like the droid's own remote. Forward and back run at top speed, turning on the spot runs at turn speed, and the diagonals arc. Off, speed follows how far you push.
 - **Turn speed:** how hard the wheels turn compared with driving straight, for spinning on the spot and for arcs. Within about 22 degrees of straight ahead, back or sideways, the stick snaps to that direction, so a straight push doesn't drift into a turn and a sideways one turns on the spot.
 - **Deadzone (0–30%):** stick travel ignored around centre, measured round the stick rather than per wheel. The dashed ring on each dial shows it, or the button threshold when driving like the remote.
 - **Response:** linear, or curved for finer control just above start power.
-- **Start power:** the minimum that actually turns each motor, set by calibration and saved per droid.
+- **Start power:** the minimum that actually turns each motor, set by calibration in Workshop → Motors and wiring and saved per droid.
 - **Top speed (Drive tab) and dome top speed:** measured from start power, so 0% is the slowest the motor turns and 100% is full. Routines are held to it too.
 - **Drive ramp and dome ramp:** the motor ramp sent with each command, set separately.
 
 ## Motor start power
 
-The droid's motors stall (they hum without turning) below a minimum speed value. The sticks map any movement past the deadzone onto start power → top speed, so there's no dead stretch at the bottom of the stick. To measure start power, open Setup and hold a calibrate button: the speed rises slowly, and letting go when the motor turns saves the value. Routine speeds below start power are raised to it.
+The droid's motors stall (they hum without turning) below a minimum speed value. The sticks map any movement past the deadzone onto start power → top speed, so there's no dead stretch at the bottom of the stick. To measure start power, open Workshop → Motors and wiring and hold a calibrate key: the speed rises slowly, and letting go when the motor turns saves the value. Routine speeds below start power are raised to it.
 
 ## LEDs
 
 ### Dome lights
 
-The droid has three dome light bits (1, 2, 4, from pyDroidDepot). Every dome seems to sit over the same light board, with the shell's openings deciding what shows through, and nobody has published which dome shows which. So the Lights tab has a check: connected, tap **Check this dome's lights**. The app blinks one bit at a time, with the others held off, and you say where you see it: left, middle, right or nothing. The answers are saved for that dome shape, on every droid that has one. After that, the dome keys show only the lights that dome has, named by where they appear. Until a dome is checked, the keys assume all three, except the A-LT dome, which has only left and middle.
+The droid has three dome light bits (1, 2, 4, from pyDroidDepot). Every dome seems to sit over the same light board, with the shell's openings deciding what shows through, and nobody has published which dome shows which. So the Lights tab has a check: connected, open **Dome light check** under the dome keys and tap **Check this dome's lights**. The app blinks one bit at a time, with the others held off, and you say where you see it: left, middle, right or nothing. The answers are saved for that dome shape, on every droid that has one. After that, the dome keys show only the lights that dome has, named by where they appear. Until a dome is checked, the keys assume all three, except the A-LT dome, which has only left and middle.
 
-Accessory LEDs (mask 8/16) are in the accessory port and need the jet or blaster attachments plugged in. Both light up and have their own sound groups (11 blaster, 12 thruster). Which side is 8 and which is 16 is unverified. The LED masks come from pyDroidDepot alone. The Lights tab has probe buttons for the unmapped bits 32/64/128.
+Accessory LEDs (mask 8/16) are in the accessory port and need the jet or blaster attachments plugged in. Both light up and have their own sound groups (11 blaster, 12 thruster). Which side is 8 and which is 16 is unverified. The LED masks come from pyDroidDepot alone. The Lights tab has probe keys for the unmapped bits 32/64/128, folded away under **Unmapped bits**.
 
 ## Gamepad
 
-Left stick drives (one stick). Right stick X turns the dome. In split mode the left stick's Y is forward/back, the right stick's X steers, and the triggers turn the dome. In tank mode the sticks are wheels and the triggers turn the dome. In Buttons mode the D-pad is the remote's direction keys: hold it to drive at the remote's fixed speeds (two directions at once arc), and the left stick drives while it's let go. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume (except in Buttons mode), Start runs the routine open in Edit, saved or not, and Select stops it.
+Left stick drives (one stick). Right stick X turns the dome. In split mode the left stick's Y is forward/back, the right stick's X steers, and the triggers turn the dome. In tank mode the sticks are wheels and the triggers turn the dome. In Buttons mode the D-pad is the remote's direction keys: hold it to drive at the remote's fixed speeds (two directions at once arc), and the left stick drives while it's let go. A/B/X/Y play sounds, L1 stops everything, R1 centers the dome, D-pad up/down changes volume (except in Buttons mode), Start runs the routine open in the editor, saved or not, and Select stops it.
 
 ## Next steps
 
@@ -234,7 +236,7 @@ Left stick drives (one stick). Right stick X turns the dome. In split mode the l
 
 ## Look
 
-Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor's prop brief: bone keys for sounds, dark keys for everything else, ochre for the main action and oxide for Stop. Each key sits on a visible side wall and travels when pressed. Latching keys stay pressed in. The open tab is a latched bone key. Drive mode, on/off settings and beacon tags also get a chrome-ring lamp, the bezel-and-lens light from the original trilogy sets, mounted beside the key so your thumb never covers it. Panels are rounded sheet metal with slotted screws, on a dusk-stone palette. Type is Big Shoulders Stencil for headings and Archivo Narrow for text, both under the SIL Open Font License, with licenses in `licenses/`.
+Black Spire Outpost workshop. Controls are chunky keycaps in the spirit of Andor's prop brief: bone keys for sounds, dark keys for everything else, ochre for the main action and oxide for Stop. Each key sits on a visible side wall and travels when pressed. Latching keys stay pressed in. Getting around is Material's navigation bar in the outpost's colours, the open screen on an ochre pill, with icons drawn as plain strokes to sit with the stencil type. Drive mode, on/off settings and beacon tags also get a chrome-ring lamp, the bezel-and-lens light from the original trilogy sets, mounted beside the key so your thumb never covers it. Panels are rounded sheet metal with slotted screws, on a dusk-stone palette. Type is Big Shoulders Stencil for headings and Archivo Narrow for text, both under the SIL Open Font License, with licenses in `licenses/`.
 
 ## Credits
 
