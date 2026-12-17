@@ -63,8 +63,13 @@ internal fun SticksScreen(vm: DroidViewModel) {
         ) { on -> vm.updateSettings { it.copy(digitalDrive = on) } }
         Gauge(
             "Turn speed", s.turnPower, 0.1f..1f, "${(s.turnPower * 100).roundToInt()}%",
-            hint = "How hard the wheels turn compared with driving straight, for spinning on the spot and for arcs.",
+            hint = "How fast it spins on the spot, compared with driving straight.",
         ) { v -> vm.updateSettings { it.copy(turnPower = v) } }
+        Gauge(
+            "Turn while driving", s.arcTurn, 0f..1f, "${(s.arcTurn * 100).roundToInt()}%",
+            hint = "How much the inside wheel slows when you steer while driving. Higher turns tighter. A wheel can't run " +
+                "under start power, so past that point it stops and the droid swings round it.",
+        ) { v -> vm.updateSettings { it.copy(arcTurn = v) } }
         Gauge(
             "Deadzone", s.deadzone, 0f..0.3f, "${(s.deadzone * 100).roundToInt()}%",
             hint = "Stick travel ignored around centre. Shown as the dashed ring on each dial.",

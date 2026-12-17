@@ -96,6 +96,8 @@ data class Settings(
     val expo: Float = 0.4f,
     /** How hard the wheels turn, as a share of driving straight; spinning on the spot uses it too. */
     val turnPower: Float = DriveMix.TURN,
+    /** How much of its speed the inside wheel gives up when steering hard while driving. */
+    val arcTurn: Float = DriveMix.ARC,
     /** Drive stick works like the remote's buttons: fixed speeds instead of following the stick. */
     val digitalDrive: Boolean = true,
     val mix: MixMode = MixMode.ARCADE,
@@ -623,7 +625,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
             putInt("drive_start", s.driveStart); putInt("dome_start", s.domeStart)
             putInt("ramp", s.driveRampMs); putInt("dome_ramp", s.domeRampMs)
             putFloat("deadzone", s.deadzone); putFloat("expo", s.expo); putString("mix", s.mix.name)
-            putFloat("turn_power", s.turnPower); putBoolean("digital_drive", s.digitalDrive)
+            putFloat("turn_power", s.turnPower); putFloat("arc_turn", s.arcTurn); putBoolean("digital_drive", s.digitalDrive)
             putBoolean("chirp", s.chirpOnConnect); putBoolean("log_writes", s.logWrites)
             putBoolean("dome_motor2", s.domeViaMotor2); putBoolean("swap_wheels", s.swapWheels)
             putBoolean("invert_dome", s.invertDome)
@@ -644,6 +646,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         domeRampMs = prefs.getInt("dome_ramp", prefs.getInt("ramp", 150)),
         deadzone = prefs.getFloat("deadzone", 0.08f),
         turnPower = prefs.getFloat("turn_power", DriveMix.TURN),
+        arcTurn = prefs.getFloat("arc_turn", DriveMix.ARC),
         digitalDrive = prefs.getBoolean("digital_drive", true),
         expo = prefs.getFloat("expo", 0.4f),
         mix = runCatching { MixMode.valueOf(prefs.getString("mix", "ARCADE")!!) }.getOrDefault(MixMode.ARCADE),
@@ -841,12 +844,13 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
                 else -> {
                     // the keys of button mode always drive like the remote, whatever the stick setting
                     val digital = s.digitalDrive || s.mix == MixMode.BUTTONS
-                    val w = DriveMix.arcade(stickX, stickY, s.turnPower, s.deadzone, digital)
+                    val w = DriveMix.arcade(stickX, stickY, s.turnPower, s.deadzone, digital, s.arcTurn)
                     // the mixer already applied the deadzone; button driving has no curve, it's one speed
                     val expo = if (digital) 0f else s.expo
+                    val (left, right) = DriveMix.speeds(w, s.driveStart, driveTop, expo)
                     intArrayOf(
-                        SpeedCurve.map(w.left, s.driveStart, driveTop, 0f, expo),
-                        SpeedCurve.map(w.right, s.driveStart, driveTop, 0f, expo),
+                        left,
+                        right,
                         SpeedCurve.map(manualDome, s.domeStart, domeTop, s.deadzone, s.expo),
                     )
                 }

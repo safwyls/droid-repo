@@ -210,7 +210,8 @@ BB heads and spheres carry no recolor classes: each file is one colorway. The sh
 In Workshop → Driving (the slider key beside the drive mode on the Drive tab opens it too):
 
 - **Drive like the remote (on by default):** past a third of its travel, the drive stick is one of eight buttons, each at one speed, like the droid's own remote. Forward and back run at top speed, turning on the spot runs at turn speed, and the diagonals arc. Off, speed follows how far you push.
-- **Turn speed:** how hard the wheels turn compared with driving straight, for spinning on the spot and for arcs. Within about 22 degrees of straight ahead, back or sideways, the stick snaps to that direction, so a straight push doesn't drift into a turn and a sideways one turns on the spot.
+- **Turn speed:** how fast the droid spins on the spot, compared with driving straight. A sideways push within about 22 degrees of the axis turns on the spot.
+- **Turn while driving:** how much the inside wheel slows when you steer while driving, so forward and a turn together make an arc. The outside wheel keeps the driving speed; the inside one runs at a share of it, down to 30% at the default with the steering hard over. A motor stalls under start power, so once the share would put the inside wheel below it, that wheel stops and the droid swings round it. A slight sideways drift while driving (under about 8 degrees with a proportional stick) is ignored, so a straight push stays straight.
 - **Deadzone (0–30%):** stick travel ignored around centre, measured round the stick rather than per wheel. The dashed ring on each dial shows it, or the button threshold when driving like the remote.
 - **Response:** linear, or curved for finer control just above start power.
 - **Start power:** the minimum that actually turns each motor, set by calibration in Workshop → Motors and wiring and saved per droid.

@@ -385,6 +385,25 @@ class DriveTest : VmHarness() {
         assertTrue(link.motors().isNotEmpty())
     }
 
+    @Test fun twoSticksHardOverTurnWhileDriving() {
+        make(); vm.updateSettings { it.copy(mix = MixMode.SPLIT) }; connected()
+        // full forward on one stick, full left on the other: the right wheel drives and the left one doesn't
+        vm.setSplit(1f, null); vm.setSplit(null, -1f); advance(200)
+        val w = wheels()
+        assertTrue(w.any { it.first == Motor.RIGHT.id && it.second })
+        assertTrue(w.none { it.first == Motor.LEFT.id })
+        // easing the steering off brings the left wheel back in
+        vm.setSplit(null, 0f); advance(200)
+        assertTrue(wheels().any { it.first == Motor.LEFT.id && it.second })
+        // a gentler setting keeps both wheels turning through the arc, the inside one slower
+        vm.updateSettings { it.copy(arcTurn = 0.3f) }
+        link.sent.clear()
+        vm.setSplit(null, -1f); advance(200)
+        val left = link.motors().last { it.first == Motor.LEFT.id }
+        assertTrue(left.second && left.third >= vm.settings.value.driveStart)
+        assertEquals(0.3f, make(null).settings.value.arcTurn, 0.001f)
+    }
+
     @Test fun reversingStopsTheOldDirectionFirst() {
         make(); connected()
         vm.setArcade(0f, 1f); advance(200); link.sent.clear()
