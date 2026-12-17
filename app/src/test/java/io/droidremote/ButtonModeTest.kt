@@ -37,11 +37,14 @@ class ButtonModeTest : VmHarness() {
     @Test fun twoKeysArcAndOppositeKeysCancel() {
         buttons()
         vm.holdPad(Pad.FORWARD, true); vm.holdPad(Pad.LEFT, true); advance(200)
-        val l = last(Motor.LEFT)!!; val r = last(Motor.RIGHT)!!
-        assertTrue(r.third > l.third)
+        // a clear turn: the outside wheel drives, and the inside one, which would be under start power, stays stopped
+        val r = last(Motor.RIGHT)!!
+        assertTrue(r.second && r.third > 0)
+        assertEquals(0, last(Motor.LEFT)?.third ?: 0)
         vm.holdPad(Pad.LEFT, false); vm.holdPad(Pad.FORWARD, false)
         vm.holdPad(Pad.LEFT, true); vm.holdPad(Pad.RIGHT, true); advance(200)
-        assertEquals(0, last(Motor.LEFT)!!.third)
+        assertEquals(0, last(Motor.LEFT)?.third ?: 0)
+        assertEquals(0, last(Motor.RIGHT)!!.third)
         vm.holdPad(Pad.RIGHT, false); advance(200)
         // left alone spins in place: right wheel forward, left back
         assertTrue(last(Motor.RIGHT)!!.second && !last(Motor.LEFT)!!.second)

@@ -733,7 +733,7 @@ class BeaconsConsoleSetupTest : UiHarness() {
         tapFirst("Drive like the remote")
         assertFalse(vm.settings.value.digitalDrive)
         rule.onNodeWithText("Speed follows how far", substring = true).assertExists()
-        gauge("Turn speed", 0.6f); gauge("Deadzone", 0.1f); gauge("Response", 0f); gauge("Top speed", 0.4f); gauge("Dome top speed", 0.5f)
+        gauge("Turn speed", 0.6f); gauge("Turn while driving", 0.5f); assertEquals(0.5f, vm.settings.value.arcTurn, 0.01f); gauge("Deadzone", 0.1f); gauge("Response", 0f); gauge("Top speed", 0.4f); gauge("Dome top speed", 0.5f)
         gauge("Drive ramp", 300f); gauge("Dome ramp", 200f)
         val s = vm.settings.value
         assertEquals(0.6f, s.turnPower, 0.01f)

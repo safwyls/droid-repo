@@ -334,48 +334,78 @@ fun String.hexToBytesOrNull(): ByteArray? {
  *
  * The droid's motors stall below start power, so any non-zero command runs a wheel at start power or more.
  * Mixing the turn in at full strength made the slightest sideways nudge spin both wheels at start power in
- * opposite directions. So: the deadzone is round (on the stick, not per wheel); within about 22 degrees of an
- * axis the stick snaps to it, so a straight push stays straight and a sideways one turns on the spot; and the
- * turn is scaled by [turn] before mixing.
+ * opposite directions. So: the deadzone is round (on the stick, not per wheel); a sideways push within about
+ * 22 degrees of the axis turns on the spot, at [turn] of the straight speed; and a slight sideways drift while
+ * driving is ignored, so a straight push stays straight.
+ *
+ * Steering while driving is an arc: the outside wheel keeps the driving speed and the inside one runs at a
+ * share of it, down to 1 - arcTurn with the steering hard over. Adding the turn to both wheels, as this used
+ * to, left the inside wheel well above start power, and the droid barely turned. [speeds] turns the share
+ * into motor speeds, and stops the inside wheel once its share would put it under start power.
  *
  * [digital] works like the droid's own remote: past [DIGITAL_THRESHOLD] of travel the stick is one of eight
  * buttons, each at a fixed speed. Forward and back run at top speed, turning on the spot at [turn] of it, and
- * the diagonals arc, one wheel faster than the other.
+ * the diagonals arc with the steering hard over.
  */
 object DriveMix {
-    /** The minor axis is dropped when it's under this fraction of the major one (about 22 degrees). */
+    /** A sideways push turns on the spot when the throttle is under this fraction of it (about 22 degrees). */
     const val SNAP = 0.4f
+    /** Driving with proportional sticks, steering under this fraction of the throttle is ignored (about 8 degrees). */
+    const val STRAIGHT = 0.15f
     /** How far the stick has to go before a button counts as pressed. */
     const val DIGITAL_THRESHOLD = 0.35f
     const val TURN = 0.45f
+    /** How much of its speed the inside wheel gives up with the steering hard over. */
+    const val ARC = 0.7f
 
-    data class Wheels(val left: Float, val right: Float)
+    /** [arc] marks steering while driving: the slower wheel is then a share of the faster one's speed. */
+    data class Wheels(val left: Float, val right: Float, val arc: Boolean = false)
+
+    /**
+     * Motor speeds for [w], between [start] power and [top] speed. On an arc the inside wheel runs at its share
+     * of the outside wheel's speed; a motor stalls under start power, so below that the inside wheel stops and
+     * the droid swings round it.
+     */
+    fun speeds(w: Wheels, start: Int, top: Int, expo: Float = 0f): Pair<Int, Int> {
+        if (!w.arc) return SpeedCurve.map(w.left, start, top, 0f, expo) to SpeedCurve.map(w.right, start, top, 0f, expo)
+        val leftOuter = kotlin.math.abs(w.left) >= kotlin.math.abs(w.right)
+        val o = if (leftOuter) w.left else w.right
+        val i = if (leftOuter) w.right else w.left
+        val outer = SpeedCurve.map(o, start, top, 0f, expo)
+        val share = if (o == 0f) 0f else kotlin.math.abs(i / o)
+        val v = kotlin.math.round(kotlin.math.abs(outer) * share).toInt()
+        val inner = if (v < start.coerceIn(0, 255)) 0 else if (outer < 0) -v else v
+        return if (leftOuter) outer to inner else inner to outer
+    }
 
     /** The deadzone a stick shows: the larger of the setting and, when digital, the button threshold. */
     fun shownDeadzone(deadzone: Float, digital: Boolean) = if (digital) maxOf(deadzone, DIGITAL_THRESHOLD) else deadzone
 
     /** One stick (or split sticks) to both wheels: [x] turns right, [y] drives forward. */
-    fun arcade(x: Float, y: Float, turn: Float = TURN, deadzone: Float = SpeedCurve.DEADZONE, digital: Boolean = false): Wheels {
+    fun arcade(
+        x: Float, y: Float, turn: Float = TURN, deadzone: Float = SpeedCurve.DEADZONE, digital: Boolean = false, arcTurn: Float = ARC,
+    ): Wheels {
         val cx = x.coerceIn(-1f, 1f); val cy = y.coerceIn(-1f, 1f)
         val mag = kotlin.math.hypot(cx, cy).coerceAtMost(1f)
         val dz = shownDeadzone(deadzone.coerceIn(0f, 0.9f), digital)
         if (mag <= dz || mag == 0f) return Wheels(0f, 0f)
         var tx = cx; var ty = cy
-        if (kotlin.math.abs(tx) < SNAP * kotlin.math.abs(ty)) tx = 0f
+        // as eight buttons the diagonals need a clear push; a proportional stick steers from a slight lean
+        if (kotlin.math.abs(tx) < (if (digital) SNAP else STRAIGHT) * kotlin.math.abs(ty)) tx = 0f
         if (kotlin.math.abs(ty) < SNAP * kotlin.math.abs(tx)) ty = 0f
-        if (digital) {
-            tx = kotlin.math.sign(tx); ty = kotlin.math.sign(ty)
-        } else {
-            // motion starts just past the deadzone, so the whole stick is usable
-            val k = ((mag - dz) / (1f - dz)).coerceIn(0f, 1f) / maxOf(kotlin.math.hypot(tx, ty), 1e-6f)
-            tx *= k; ty *= k
+        // motion starts just past the deadzone, so the whole stick is usable
+        val m = if (digital) 1f else ((mag - dz) / (1f - dz)).coerceIn(0f, 1f)
+        if (ty == 0f) {
+            val v = kotlin.math.sign(tx) * m * turn.coerceIn(0.05f, 1f)
+            return Wheels(v, -v)
         }
-        val t = turn.coerceIn(0.05f, 1f)
-        val l = ty + tx * t
-        val r = ty - tx * t
-        // keep the ratio between the wheels when one would go past full
-        val over = maxOf(1f, kotlin.math.abs(l), kotlin.math.abs(r))
-        return Wheels(l / over, r / over)
+        val outer = kotlin.math.sign(ty) * m
+        if (tx == 0f) return Wheels(outer, outer)
+        // level with the throttle or past it, the steering is hard over
+        val steer = if (digital) 1f else (kotlin.math.abs(tx) / kotlin.math.abs(ty)).coerceAtMost(1f)
+        val inner = outer * (1f - steer * arcTurn.coerceIn(0f, 1f))
+        // pushing right always swings the nose clockwise, so in reverse the inside wheel is the other one
+        return if (tx * ty > 0f) Wheels(outer, inner, arc = true) else Wheels(inner, outer, arc = true)
     }
 }
 
