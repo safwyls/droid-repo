@@ -90,6 +90,8 @@ data class ClaimView(
     val build: DroidBuild = DroidBuild(),
     val buildSkipped: Boolean = false,
     val personality: Int = 0,
+    /** Set when the claim is for a droid built beforehand: the real one takes over its name and build. */
+    val planName: String? = null,
 )
 
 class ClaimActions(
@@ -132,13 +134,16 @@ fun ClaimScreen(
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Claim a droid", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = Batuu.Canvas)
+            Text(
+                view.planName?.let { "Claim $it" } ?: "Claim a droid", Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineSmall, color = Batuu.Canvas, maxLines = 1,
+            )
             PlateButton(if (view.step == ClaimStep.SCAN) "Cancel" else "Back", actions.back)
         }
         StepRail(view.step)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (view.step) {
-                ClaimStep.SCAN -> ScanStep(blips, scanning, reducedMotion, actions)
+                ClaimStep.SCAN -> ScanStep(blips, scanning, reducedMotion, actions, view.planName)
                 ClaimStep.IDENTIFY -> IdentifyStep(view, link, actions)
                 ClaimStep.BOLT -> BoltStep(view, link, actions)
                 ClaimStep.BUILD -> BuildStep(view, actions)
@@ -183,8 +188,12 @@ private fun StepRail(step: ClaimStep) {
 // ---------------------------------------------------------------- 1. scanner
 
 @Composable
-private fun ScanStep(blips: List<Blip>, scanning: Boolean, reducedMotion: Boolean, actions: ClaimActions) {
+private fun ScanStep(blips: List<Blip>, scanning: Boolean, reducedMotion: Boolean, actions: ClaimActions, planName: String? = null) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (planName != null) {
+            Hint("The droid you pick becomes $planName and keeps the build you gave it.")
+            Spacer(Modifier.height(6.dp))
+        }
         Hint("Switch the droid on and its remote off. Closer droids sit nearer the centre. Tap one to pick it.")
         Spacer(Modifier.height(10.dp))
         Radar(blips, scanning && !reducedMotion, Modifier.widthIn(max = 360.dp).fillMaxWidth(), actions.pick)

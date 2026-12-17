@@ -52,7 +52,7 @@ internal fun DriveScreen(vm: DroidViewModel, onTune: () -> Unit, onClaim: () -> 
     val settings by vm.settings.collectAsState()
     val roster by vm.roster.collectAsState()
     if (roster.droids.isEmpty()) {
-        NoDroidsYet(onClaim)
+        NoDroidsYet(onClaim, vm::planDroid)
         return
     }
     val parked = roster.active?.parked == true
@@ -126,13 +126,17 @@ internal fun DriveScreen(vm: DroidViewModel, onTune: () -> Unit, onClaim: () -> 
 
 /** Nothing to drive yet: say so, with the one thing to do about it. */
 @Composable
-internal fun NoDroidsYet(onClaim: () -> Unit) {
+internal fun NoDroidsYet(onClaim: () -> Unit, onBuild: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("No droids yet", style = MaterialTheme.typography.headlineSmall, color = Batuu.Canvas)
         Spacer(Modifier.height(8.dp))
         Hint("Claim one to start driving: the scanner finds it, you fit a restraining bolt, and it joins your lot.", Modifier.widthIn(max = 360.dp))
         Spacer(Modifier.height(18.dp))
         PlateButton("Claim a droid", onClaim, Modifier.widthIn(min = 220.dp), tone = Tone.Ochre, style = MaterialTheme.typography.titleLarge, center = true)
+        Spacer(Modifier.height(14.dp))
+        Hint("No droid to hand? Put its build together first and claim it later.", Modifier.widthIn(max = 360.dp))
+        Spacer(Modifier.height(8.dp))
+        PlateButton("Build one first", onBuild, Modifier.widthIn(min = 220.dp), center = true)
     }
 }
 

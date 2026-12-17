@@ -138,8 +138,9 @@ fun App(vm: DroidViewModel, permissionsOk: Boolean, start: Dest? = null, request
                     else DroidBar(vm, onDroids = { page = Dest.Droids }, onConnect = {
                         when {
                             !permissionsOk -> requestPermissions()
-                            roster.active != null -> vm.connectActive()
-                            else -> vm.beginClaim()
+                            roster.active?.claimed == true -> vm.connectActive()
+                            // nothing claimed, or a droid built ahead of its claim: the claim fills it in
+                            else -> vm.beginClaim(roster.active?.address)
                         }
                     })
                     if (!permissionsOk) PermissionBanner(requestPermissions)
@@ -200,6 +201,7 @@ private fun ClaimRoute(vm: DroidViewModel, c: ClaimUi) {
         build = c.build,
         buildSkipped = c.buildSkipped,
         personality = c.target?.advert?.personality ?: 0,
+        planName = c.planFor?.let { roster.find(it)?.name },
     )
     ClaimScreen(
         view, blips, scanning, link,
@@ -246,7 +248,11 @@ private fun DroidBar(vm: DroidViewModel, onDroids: () -> Unit, onConnect: () -> 
     val roster by vm.roster.collectAsState()
     val active = roster.active
     val status = when (state) {
-        LinkState.DISCONNECTED -> if (active == null) "No droid claimed yet" else "Not connected"
+        LinkState.DISCONNECTED -> when {
+            active == null -> "No droid claimed yet"
+            !active.claimed -> "Not claimed yet"
+            else -> "Not connected"
+        }
         LinkState.CONNECTING -> "Connecting"
         LinkState.HANDSHAKING -> "Pairing"
         LinkState.READY -> "Connected"
@@ -284,8 +290,9 @@ private fun DroidBar(vm: DroidViewModel, onDroids: () -> Unit, onConnect: () -> 
         Spacer(Modifier.width(8.dp))
         when {
             state != LinkState.DISCONNECTED -> PlateButton("Disconnect", { vm.disconnect() })
-            active != null -> PlateButton("Connect", onConnect, tone = Tone.Ochre)
-            else -> PlateButton("Claim a droid", onConnect, tone = Tone.Ochre)
+            active == null -> PlateButton("Claim a droid", onConnect, tone = Tone.Ochre)
+            !active.claimed -> PlateButton("Claim it", onConnect, tone = Tone.Ochre)
+            else -> PlateButton("Connect", onConnect, tone = Tone.Ochre)
         }
     }
     Hairline()

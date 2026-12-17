@@ -121,6 +121,8 @@ data class ClaimUi(
     val build: DroidBuild = DroidBuild(),
     /** Skipped the build sheet: save the droid without one. */
     val buildSkipped: Boolean = false,
+    /** The unclaimed droid this claim is for, if any: the real droid takes over its name and build. */
+    val planFor: String? = null,
 )
 
 /** The dome light check in progress: which light is blinking, and what the owner said about the earlier ones. */
@@ -360,6 +362,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
     /** Connect to the active droid from the roster. */
     fun connectActive() {
         val a = _roster.value.active ?: return
+        if (!a.claimed) { log("${a.name} hasn't been claimed yet"); return }
         val dev = radio.device(a.address) ?: run { log("Bluetooth is off"); return }
         stopScan()
         connectingAddress = a.address
@@ -431,11 +434,29 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     // ---------------- claim flow ----------------
 
-    fun beginClaim() {
+    /** Opens the claim flow. With [planFor], the droid found takes over that unclaimed droid's name and build. */
+    fun beginClaim(planFor: String? = null) {
         emergencyStop()
         if (link.state.value != LinkState.DISCONNECTED) disconnect()
-        _claim.value = ClaimUi()
+        _claim.value = ClaimUi(planFor = _roster.value.find(planFor ?: "")?.takeUnless { it.claimed }?.address)
         startScan(continuous = true)
+    }
+
+    /**
+     * Start a droid from its build sheet, before there's a real one to claim: it joins the roster under a
+     * stand-in id with a suggested name, and its build sheet opens. Claiming later fills in the real droid.
+     */
+    fun planDroid() {
+        if (link.state.value != LinkState.DISCONNECTED) disconnect()
+        val d = SavedDroid(
+            address = SavedDroid.PLAN_PREFIX + java.util.UUID.randomUUID().toString().take(8),
+            name = Designations.suggest(1),
+            build = DroidBuild(),
+        )
+        saveRoster(_roster.value.upsert(d))
+        applyCalibration(d.calibration)
+        log("Started a build for ${d.name}")
+        editBuild(d.address)
     }
 
     fun claimPick(d: FoundDroid) {
@@ -452,7 +473,12 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         _connectedName.value = d.advert?.personalityName ?: "New droid"
         link.connect(d.device)
         val p = d.advert?.personality ?: 1
-        _claim.value = ClaimUi(ClaimStep.IDENTIFY, d, Designations.suggest(p), build = DroidBuild.forPersonality(p))
+        // claiming for a droid built beforehand: its name and build are already chosen
+        val plan = _claim.value?.planFor?.let { _roster.value.find(it) }
+        _claim.value = ClaimUi(
+            ClaimStep.IDENTIFY, d, plan?.name ?: Designations.suggest(p),
+            build = plan?.build ?: DroidBuild.forPersonality(p), planFor = plan?.address,
+        )
     }
 
     fun claimRetryLink() {
@@ -479,7 +505,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     fun claimReject() {
         if (link.state.value != LinkState.DISCONNECTED) disconnect()
-        _claim.value = ClaimUi()
+        _claim.value = ClaimUi(planFor = _claim.value?.planFor)
         startScan(continuous = true)
     }
 
@@ -519,7 +545,11 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
             lastConnectedAt = now,
             build = if (c.buildSkipped) null else c.build,
         )
-        saveRoster(_roster.value.upsert(d))
+        // the droid built beforehand is this one now, so its stand-in leaves the roster
+        val plan = c.planFor?.let { _roster.value.find(it) }?.takeUnless { it.claimed }
+        val roster = plan?.let { _roster.value.remove(it.address) } ?: _roster.value
+        // skipping the build step during the claim keeps the build it already had
+        saveRoster(roster.upsert(if (plan != null) d.copy(build = d.build ?: plan.build, parked = plan.parked) else d))
         applyCalibration(d.calibration)
         _connectedName.value = d.name
         _claim.value = null

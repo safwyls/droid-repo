@@ -106,9 +106,14 @@ internal fun DroidsScreen(vm: DroidViewModel, permissionsOk: Boolean, requestPer
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
             PlateButton("Claim a droid", claim, Modifier.fillMaxWidth(), tone = Tone.Ochre, style = MaterialTheme.typography.titleLarge, center = true)
+            Spacer(Modifier.height(8.dp))
+            PlateButton("Build one first", vm::planDroid, Modifier.fillMaxWidth(), center = true)
             if (roster.droids.isEmpty()) {
                 Spacer(Modifier.height(14.dp))
-                Hint("No droids yet. Claim one to start driving: the scanner finds it, you fit a restraining bolt, and it joins your lot.")
+                Hint(
+                    "No droids yet. Claim one to start driving: the scanner finds it, you fit a restraining bolt, and it joins your lot. " +
+                        "Or put a build together first and claim the droid for it later.",
+                )
             } else {
                 Row(Modifier.padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Hint("Tap a droid to select it. The controls, and its motors and wiring in the Workshop, follow the selected droid.", Modifier.weight(1f))
@@ -146,6 +151,7 @@ internal fun DroidsScreen(vm: DroidViewModel, permissionsOk: Boolean, requestPer
                             connected -> "Connected"
                             linking -> "Connecting"
                             inRange -> "In range"
+                            !d.claimed -> "Not claimed yet"
                             else -> null
                         }
                         Text(
@@ -156,6 +162,10 @@ internal fun DroidsScreen(vm: DroidViewModel, permissionsOk: Boolean, requestPer
                     }
                     when {
                         connected || linking -> PlateButton("Disconnect", { vm.disconnect() })
+                        // built ahead of its claim: there's nothing to connect to until a real droid fills it in
+                        !d.claimed -> PlateButton("Claim it", {
+                            if (!permissionsOk) requestPermissions() else { vm.selectDroid(d.address); vm.beginClaim(d.address) }
+                        }, tone = if (active) Tone.Ochre else Tone.Metal)
                         else -> PlateButton("Connect", {
                             if (!permissionsOk) requestPermissions() else { vm.selectDroid(d.address); vm.connectActive() }
                         }, tone = if (active) Tone.Ochre else Tone.Metal)
@@ -164,7 +174,8 @@ internal fun DroidsScreen(vm: DroidViewModel, permissionsOk: Boolean, requestPer
                 if (expanded == d.address) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Start power ${d.calibration.driveStart} drive, ${d.calibration.domeStart} dome. Volume ${d.calibration.volume}.",
+                        if (!d.claimed) "A build with no droid behind it yet. Claim it when you have the droid, and it keeps this name and build."
+                        else "Start power ${d.calibration.driveStart} drive, ${d.calibration.domeStart} dome. Volume ${d.calibration.volume}.",
                         style = MaterialTheme.typography.bodySmall, color = Batuu.Dust,
                     )
                     Spacer(Modifier.height(8.dp))

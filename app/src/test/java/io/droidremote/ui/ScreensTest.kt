@@ -78,6 +78,34 @@ class DroidsTabTest : UiHarness() {
         assertNotNull(vm.claim.value)
     }
 
+    @Test fun buildOneBeforeClaiming() {
+        make(Roster()); show(null)
+        tapFirst("Build one first")
+        // the build sheet opens for a droid that now exists, unclaimed
+        val plan = vm.roster.value.active!!
+        assertFalse(plan.claimed)
+        tapFirst("Save build")
+        rule.onNodeWithText("Not claimed yet").assertIsDisplayed()
+        rule.onNodeWithText("Connect").assertDoesNotExist()
+        // the key on the bar claims a real droid for it
+        tapFirst("Claim it")
+        assertEquals(plan.address, vm.claim.value!!.planFor)
+        rule.onNodeWithText("Claim ${plan.name}").assertIsDisplayed()
+        rule.onNodeWithText("becomes ${plan.name}", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun anUnclaimedDroidInTheList() {
+        make(); vm.planDroid(); vm.editBuildCancel()
+        val plan = vm.roster.value.active!!
+        show(Dest.Droids)
+        rule.onNodeWithText("Not claimed yet", substring = true).assertExists()
+        rule.onNodeWithText(plan.name).performScrollTo().performClick(); idle()
+        rule.onNodeWithText("A build with no droid behind it yet", substring = true).assertExists()
+        rule.onNodeWithText("Claim it").performScrollTo().performClick(); idle()
+        assertEquals(plan.address, vm.claim.value!!.planFor)
+        assertEquals(0, link.connects)
+    }
+
     @Test fun withoutPermissionTheButtonsAsk() {
         var asked = 0
         make(); show(Dest.Droids, permissionsOk = false) { asked++ }

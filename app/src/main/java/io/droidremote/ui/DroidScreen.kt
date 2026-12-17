@@ -55,7 +55,7 @@ internal fun DroidScreen(vm: DroidViewModel, onClaim: () -> Unit, onShare: () ->
     val roster by vm.roster.collectAsState()
     val active = roster.active
     if (active == null) {
-        NoDroidsYet(onClaim)
+        NoDroidsYet(onClaim, vm::planDroid)
         return
     }
     // Editing the build happens right here: the drawing above follows the draft, and the parts take the

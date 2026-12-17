@@ -226,6 +226,57 @@ class ClaimTest : VmHarness() {
         assertEquals(b, saved.build)
     }
 
+    @Test fun buildFirstThenClaim() {
+        make(Roster())
+        vm.planDroid()
+        val plan = vm.roster.value.active!!
+        assertFalse(plan.claimed)
+        assertTrue(plan.name.isNotBlank())
+        // its build sheet opens straight away, and what's saved there is the droid's build
+        val b = vm.buildEdit.value!!.build.toggle(io.droidremote.roster.Accessory.JETS)
+        vm.editBuildChange(b); vm.editBuildSave()
+        assertEquals(b, vm.roster.value.active!!.build)
+        // it survives a restart, still unclaimed, and can't be connected to
+        assertFalse(io.droidremote.roster.RosterCodec.decode(prefs.getString("roster", null)).active!!.claimed)
+        vm.connectActive(); advance(10)
+        assertEquals(0, link.connects)
+        vm.renameDroid(plan.address, "Patch")
+
+        // claiming for it: the real droid takes its name and build, and the stand-in is gone
+        vm.beginClaim(plan.address)
+        assertEquals(plan.address, vm.claim.value!!.planFor)
+        vm.claimPick(radio.find("AA:BB:CC:DD:EE:01", personality = 5)); advance(10)
+        vm.claimReject()
+        assertEquals(plan.address, vm.claim.value!!.planFor)
+        vm.claimPick(radio.find("AA:BB:CC:DD:EE:FF", personality = 5)); advance(10)
+        assertEquals("Patch", vm.claim.value!!.name)
+        assertEquals(b, vm.claim.value!!.build)
+        vm.claimSkipBuild()
+        vm.claimSave()
+        val r = vm.roster.value
+        assertEquals(1, r.droids.size)
+        assertEquals("AA:BB:CC:DD:EE:FF", r.active!!.address)
+        assertTrue(r.active!!.claimed)
+        assertEquals("Patch", r.active!!.name)
+        assertEquals(b, r.active!!.build)
+        assertEquals(5, r.active!!.personality)
+    }
+
+    @Test fun anOrdinaryClaimLeavesABuildAlone() {
+        make(Roster())
+        vm.planDroid(); vm.editBuildCancel()
+        val plan = vm.roster.value.active!!
+        // a claim that isn't for the build, or names a claimed droid, adds a droid beside it
+        vm.beginClaim("nobody")
+        assertNull(vm.claim.value!!.planFor)
+        vm.claimPick(radio.find("AA:BB:CC:DD:EE:FF")); advance(10)
+        vm.claimSetName("Zed"); vm.claimSave()
+        assertEquals(2, vm.roster.value.droids.size)
+        assertNotNull(vm.roster.value.find(plan.address))
+        vm.beginClaim("AA:BB:CC:DD:EE:FF")
+        assertNull(vm.claim.value!!.planFor)
+    }
+
     @Test fun skippingTheBuildSavesNone() {
         make(Roster())
         vm.beginClaim()
