@@ -99,11 +99,10 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (isPad(event.source) && (KeyEvent.isGamepadButton(event.keyCode) || event.keyCode in DPAD_KEYS)) {
-            val drives = event.keyCode in DPAD_KEYS && vm.settings.value.mix == MixMode.BUTTONS
+            // what each button does is the owner's choice (Workshop, Gamepad), so the view model decides
             when {
-                // in button mode the D-pad is the remote's direction keys: held, not tapped
-                drives && event.action == KeyEvent.ACTION_UP -> dpad(event.keyCode, false)
-                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> if (drives) dpad(event.keyCode, true) else pad(event.keyCode)
+                event.action == KeyEvent.ACTION_UP -> pad(event.keyCode, false)
+                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> pad(event.keyCode, true)
             }
             return true
         }
@@ -112,36 +111,12 @@ class MainActivity : ComponentActivity() {
 
     /** A hat axis moved from [old] to [new] (-1, 0 or 1): the key it left goes up, the one it reached goes down. */
     private fun hat(old: Int, new: Int, negKey: Int, posKey: Int) {
-        val drives = vm.settings.value.mix == MixMode.BUTTONS
-        if (drives && old != 0) dpad(if (old < 0) negKey else posKey, false)
-        if (new != 0) if (drives) dpad(if (new < 0) negKey else posKey, true) else pad(if (new < 0) negKey else posKey)
+        if (old != 0) pad(if (old < 0) negKey else posKey, false)
+        if (new != 0) pad(if (new < 0) negKey else posKey, true)
     }
 
-    private fun dpad(keyCode: Int, down: Boolean) = vm.holdPad(
-        when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> Pad.FORWARD
-            KeyEvent.KEYCODE_DPAD_DOWN -> Pad.BACK
-            KeyEvent.KEYCODE_DPAD_LEFT -> Pad.LEFT
-            else -> Pad.RIGHT
-        },
-        down,
-    )
-
-    private fun pad(keyCode: Int) {
-        when (keyCode) {
-            KeyEvent.KEYCODE_BUTTON_A -> vm.playRandom(1)
-            KeyEvent.KEYCODE_BUTTON_B -> vm.playRandom(7)
-            KeyEvent.KEYCODE_BUTTON_X -> vm.playRandom(3)
-            KeyEvent.KEYCODE_BUTTON_Y -> vm.playRandom(2)
-            KeyEvent.KEYCODE_BUTTON_L1 -> vm.emergencyStop()
-            KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_THUMBR -> vm.centerDome()
-            KeyEvent.KEYCODE_BUTTON_START -> vm.testDraft()
-            KeyEvent.KEYCODE_BUTTON_SELECT -> vm.stopRoutine()
-            KeyEvent.KEYCODE_DPAD_UP -> vm.setVolume(vm.volume.value + 2)
-            KeyEvent.KEYCODE_DPAD_DOWN -> vm.setVolume(vm.volume.value - 2)
-            KeyEvent.KEYCODE_DPAD_LEFT -> vm.cycleTrack()
-            KeyEvent.KEYCODE_DPAD_RIGHT -> vm.playRandom(5)
-        }
+    private fun pad(keyCode: Int, down: Boolean) {
+        PadButton.ofKey(keyCode)?.let { vm.padKey(it, down) }
     }
 
     companion object {

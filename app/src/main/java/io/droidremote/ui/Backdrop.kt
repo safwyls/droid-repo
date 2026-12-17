@@ -119,6 +119,7 @@ fun DroidStage(
     figure: Modifier,
     description: String,
     lit: Int = 0,
+    onDomeDrag: ((Float) -> Unit)? = null,
     onTap: ((DroidZone) -> Unit)? = null,
 ) {
     val choice = LocalBackdrop.current
@@ -155,7 +156,7 @@ fun DroidStage(
         }
         DroidFigure(
             build, figure.onPlaced { c -> placed = Rect(c.positionInParent(), c.size.toSize()) },
-            lit = lit, description = description, onTap = onTap,
+            lit = lit, description = description, onTap = onTap, onDomeDrag = onDomeDrag,
         )
     }
 }
@@ -167,7 +168,7 @@ internal fun BackdropSection(vm: DroidViewModel) {
     val hasOwn by vm.hasOwnBackdrop.collectAsState()
     val note by vm.backdropNote.collectAsState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.importBackdrop(it) }
-    Hint("The scene behind the droid on the Lights screen and the build sheet. The photos are Sam's, from Galaxy's Edge.")
+    Hint("The scene behind the droid on the Droid screen and the build sheet. The photos are Sam's, from Galaxy's Edge.")
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         BackdropTile("None", choice.id == Backdrops.NONE, { vm.setBackdrop(Backdrops.NONE) }) {

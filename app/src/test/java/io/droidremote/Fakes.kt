@@ -85,7 +85,10 @@ class FakeRadio(private val context: Context) : Radio {
     }
     override fun stopScan() { scanning = false }
     override fun device(address: String): BluetoothDevice? = if (!on) null else bt(context, address)
-    override fun startBeacon(payload: ByteArray, onResult: (Boolean) -> Unit) { beacons += payload; beaconOn = beaconOk; onResult(beaconOk) }
+    var beaconFlags = false
+    override fun startBeacon(payload: ByteArray, flags: Boolean, onResult: (Boolean) -> Unit) {
+        beacons += payload; beaconFlags = flags; beaconOn = beaconOk; onResult(beaconOk)
+    }
     override fun stopBeacon() { beaconOn = false }
 
     fun find(address: String, personality: Int? = 1, rssi: Int = -50) =

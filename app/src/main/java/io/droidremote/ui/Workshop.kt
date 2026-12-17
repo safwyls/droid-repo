@@ -24,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.droidremote.DroidViewModel
 import io.droidremote.MixMode
+import io.droidremote.PadAction
+import io.droidremote.PadBindings
+import io.droidremote.PadButton
 import io.droidremote.art.ArtKey
 import kotlin.math.roundToInt
 
@@ -41,16 +44,15 @@ private fun Page(content: @Composable ColumnScope.() -> Unit) =
 internal fun SticksScreen(vm: DroidViewModel) {
     val s by vm.settings.collectAsState()
     Page {
-        Heading("Drive mode")
+        Heading("Drive with")
         Spacer(Modifier.height(4.dp))
-        ChoiceGrid(MixMode.entries.map { it to mixLabel(it) }, s.mix, { m -> vm.updateSettings { it.copy(mix = m) } }, columns = 2)
+        Selector(MixMode.entries.map { it to mixLabel(it) }, s.mix, { m -> vm.updateSettings { it.copy(mix = m) } })
         Hint(
             when (s.mix) {
-                MixMode.ARCADE -> "One stick drives and steers; the other turns the dome."
-                MixMode.SPLIT -> "One stick for forward and back, the other steers. The dome gets a small stick of its own."
-                MixMode.TANK -> "One stick per wheel. The dome gets a small stick of its own."
-                MixMode.BUTTONS -> "Keys laid out like the droid's own remote, at its fixed speeds."
-            },
+                MixMode.ARCADE -> "One stick drives and steers."
+                MixMode.SPLIT -> "One stick for forward and back, another to steer."
+                MixMode.BUTTONS -> "Four keys like the droid's own remote, at its fixed speeds."
+            } + " The dome has its own three keys, left, center and right, whichever you pick.",
             Modifier.padding(top = 8.dp),
         )
         Heading("Feel")
@@ -173,25 +175,44 @@ internal fun PartArtScreen(vm: DroidViewModel) {
     }
 }
 
-/** What each gamepad control does. Nothing to set, so it's a card to read. */
+/**
+ * What each gamepad control does. The sticks and triggers steer and aren't up for choosing; every button is,
+ * from one list of actions. Pressing a button on the pad lights its row, so nobody has to know which one
+ * their pad calls R1.
+ */
 @Composable
-internal fun GamepadScreen() = Page {
-    Hint("Any gamepad Android recognises works as soon as it's paired with the phone.")
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
-        listOf(
-            "Left stick" to "Drive (split: forward and back; tank: left wheel)",
-            "Right stick" to "Dome (split: steering; tank: right wheel)",
-            "Triggers" to "Dome in split and tank modes",
-            "A, B, X, Y" to "Chatter, scared, resistance, happy",
-            "L1" to "Stop everything",
-            "R1" to "Center dome",
-            "D-pad" to "Volume up and down, next track, alert; in Buttons mode it drives",
-            "Start, Select" to "Run the routine open in the editor, stop it",
-        ).forEach { (k, v) ->
-            Row(Modifier.padding(vertical = 3.dp)) {
-                Text(k, Modifier.width(110.dp), style = MaterialTheme.typography.labelLarge, color = Batuu.Ochre)
-                Text(v, style = MaterialTheme.typography.bodyMedium, color = Batuu.Canvas)
+internal fun GamepadScreen(vm: DroidViewModel) {
+    val binds by vm.padBindings.collectAsState()
+    val pressed by vm.padPressed.collectAsState()
+    val s by vm.settings.collectAsState()
+    val actions = PadAction.entries.groupBy { it.group }.map { (group, list) -> DropdownSection(group, list.map { it to it.label }) }
+    Page {
+        Hint("Any gamepad Android recognises works as soon as it's paired with the phone. Press a button on it and its row here lights up.")
+        Heading("Sticks and triggers")
+        Column(Modifier.fillMaxWidth().padding(top = 4.dp).plate(Batuu.Panel, 10.dp).padding(12.dp)) {
+            listOf(
+                "Left stick" to if (s.mix == MixMode.SPLIT) "Forward and back" else "Drives and steers",
+                "Right stick" to if (s.mix == MixMode.SPLIT) "Steers" else "Turns the dome",
+                "Triggers" to "Turn the dome, left and right",
+            ).forEach { (k, v) ->
+                Row(Modifier.padding(vertical = 3.dp)) {
+                    Text(k, Modifier.width(110.dp), style = MaterialTheme.typography.labelLarge, color = Batuu.Ochre)
+                    Text(v, style = MaterialTheme.typography.bodyMedium, color = Batuu.Canvas)
+                }
             }
         }
+        Heading("Buttons")
+        if (s.mix == MixMode.BUTTONS) Hint("You're driving with buttons, so the D-pad drives, whatever it's set to here.", Modifier.padding(bottom = 4.dp))
+        PadButton.entries.forEach { b ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Lamp(pressed == b, Batuu.Ochre, 7.dp, Modifier.padding(bottom = 6.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(b.label, Modifier.width(132.dp).padding(bottom = 6.dp), style = MaterialTheme.typography.bodyLarge, color = Batuu.Canvas)
+                Dropdown(actions, binds[b] ?: PadAction.NONE, { vm.bindPad(b, it) }, Modifier.weight(1f), name = b.label)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        PlateButton("Back to the usual layout", vm::resetPadBindings, enabled = binds != PadBindings.DEFAULT)
+        Spacer(Modifier.height(8.dp))
     }
 }

@@ -1,6 +1,8 @@
 package io.droidremote.ui
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
@@ -54,11 +56,10 @@ private fun UiHarness.tapFirst(text: String) {
     n.performClick(); idle()
 }
 
-/** Picks a drive mode from the drop-down on the Drive screen. */
-private fun UiHarness.driveMode(label: String) {
-    rule.onNodeWithContentDescription("Drive mode:", substring = true).performScrollTo().performClick(); idle()
-    rule.onNodeWithText(label).performClick(); idle()
-}
+/** Picks how to drive from the three keys on the Drive screen: 1 stick, 2 sticks or Buttons. */
+private fun UiHarness.driveMode(label: String) = tapFirst(label)
+
+private fun UiHarness.headTurning() = link.motors().any { it.first == Motor.HEAD.id && it.third > 0 }
 
 private fun UiHarness.back() { rule.onNodeWithContentDescription("Back").performClick(); idle() }
 
@@ -134,6 +135,42 @@ class DroidsTabTest : UiHarness() {
         tap("Save build")
         assertTrue(io.droidremote.roster.Accessory.JETS in vm.roster.value.active!!.build!!.accessories)
     }
+
+    @Test fun eachDetailPieceTakesItsOwnPaintIncludingAMixedOne() {
+        val detail = io.droidremote.roster.Accessory.DETAIL
+        make(roster(build = DroidBuild().toggle(detail))); show(Dest.Droids)
+        tap("R5-K7"); tap("Edit build")
+        rule.onNodeWithText("Lower piece").assertDoesNotExist()
+        rule.onNode(hasText("A color for each piece")).performSemanticsAction(SemanticsActions.OnClick); idle()
+        rule.onNodeWithText("Upper piece").assertExists()
+        // the lower piece's row is the last one on the sheet with a blue in it
+        rule.onAllNodes(hasContentDescription("Blue")).onLast().performSemanticsAction(SemanticsActions.OnClick); idle()
+        var b = vm.buildEdit.value!!.build
+        assertEquals("blue", b.pieceColor(detail, 2))
+        assertEquals("red", b.pieceColor(detail, 1))
+        // and a colour that isn't on the shelf
+        rule.onNodeWithContentDescription("Mix your own upper piece").performSemanticsAction(SemanticsActions.OnClick); idle()
+        rule.onNodeWithText("Mix a color").assertIsDisplayed()
+        listOf("Hue" to 120f, "Strength" to 1f, "Brightness" to 1f).forEach { (g, v) ->
+            rule.onNodeWithContentDescription(g).performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; idle()
+        }
+        rule.onNodeWithText("Use this color").performClick(); idle()
+        b = vm.buildEdit.value!!.build
+        assertEquals("#00FF00", b.pieceColor(detail, 1))
+        rule.onNodeWithText("Custom #00FF00").assertExists()
+        // one colour for all of it again
+        rule.onNode(hasText("A color for each piece")).performSemanticsAction(SemanticsActions.OnClick); idle()
+        assertFalse(vm.buildEdit.value!!.build.mixed(detail))
+        // the dome's own paint can be mixed too; cancelling leaves it alone
+        rule.onAllNodesWithText("Paint\nyour own").onFirst().performSemanticsAction(SemanticsActions.OnClick); idle()
+        rule.onAllNodes(hasContentDescription("Mix your own color")).onFirst().performSemanticsAction(SemanticsActions.OnClick); idle()
+        rule.onNodeWithText("Mix a color").assertIsDisplayed()
+        // the dialog's own Cancel, over the sheet's
+        rule.onAllNodesWithText("Cancel").onLast().performClick(); idle()
+        rule.onNodeWithText("Mix a color").assertDoesNotExist()
+        assertNotNull(vm.buildEdit.value)
+        assertEquals(DroidBuild().dome, vm.buildEdit.value!!.build.dome)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -141,7 +178,8 @@ class DroidsTabTest : UiHarness() {
 class DriveTabTest : UiHarness() {
     @Test fun buttonsAndSticks() {
         make(); show(Dest.Drive); connect()
-        listOf("Center dome", "Chatter", "Happy", "Scared", "Alert").forEach(::tap)
+        rule.onNodeWithContentDescription("Center dome").performClick(); idle()
+        listOf("Chatter", "Happy", "Scared", "Alert").forEach(::tap)
         assertTrue(link.has(Frames.centerHead()))
         listOf(1, 2, 7, 5).forEach { assertTrue(link.has(Frames.playRandom(it))) }
         rule.onNodeWithContentDescription("Drive stick").performTouchInput { down(center); moveTo(topCenter) }
@@ -149,7 +187,15 @@ class DriveTabTest : UiHarness() {
         assertTrue(link.motors().any { it.first == Motor.LEFT.id && it.second && it.third > 0 })
         rule.onNodeWithContentDescription("Drive stick").performTouchInput { up() }
         idleFor(300)
-        rule.onNodeWithContentDescription("Dome stick").performTouchInput { down(center); moveTo(centerRight); up() }
+        // the dome is three keys in every mode: hold a side to turn it
+        rule.onNodeWithContentDescription("Dome stick").assertDoesNotExist()
+        vm.updateSettings { it.copy(domeViaMotor2 = true) }
+        link.sent.clear()
+        rule.onNodeWithContentDescription("Turn dome right").performTouchInput { down(center) }; idleFor(300)
+        assertEquals(1, vm.domeHeld.value)
+        assertTrue(headTurning())
+        rule.onNodeWithContentDescription("Turn dome right").performTouchInput { up() }; idleFor(300)
+        assertEquals(0, vm.domeHeld.value)
         tapFirst("Stop")
         assertTrue(link.motors().count { it.third == 0 } >= 6)
     }
@@ -167,15 +213,20 @@ class DriveTabTest : UiHarness() {
 
     @Test fun mixModesChangeTheSticks() {
         make(); show(Dest.Drive)
-        driveMode("Split")
+        rule.onNodeWithContentDescription("Drive stick").assertIsDisplayed()
+        driveMode("2 sticks")
         assertEquals(MixMode.SPLIT, vm.settings.value.mix)
         rule.onNodeWithContentDescription("Steer stick").assertIsDisplayed()
         rule.onNodeWithContentDescription("Forward and back stick").performTouchInput { down(center); moveTo(topCenter); up() }
         rule.onNodeWithContentDescription("Steer stick").performTouchInput { down(center); moveTo(centerLeft); up() }
-        driveMode("Tank")
-        rule.onNodeWithContentDescription("Left wheel stick").performTouchInput { down(center); moveTo(topCenter); up() }
-        rule.onNodeWithContentDescription("Right wheel stick").performTouchInput { down(center); moveTo(bottomCenter); up() }
-        rule.onAllNodes(hasContentDescription("Dome stick")).onFirst().performTouchInput { down(center); moveTo(centerLeft); up() }
+        // the dome keys stay put whichever way the wheels are driven
+        rule.onNodeWithContentDescription("Turn dome left").assertIsDisplayed()
+        driveMode("Buttons")
+        rule.onNodeWithContentDescription("Forward").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Turn dome left").assertIsDisplayed()
+        rule.onNodeWithText("Tank").assertDoesNotExist()
+        driveMode("1 stick")
+        assertEquals(MixMode.ARCADE, vm.settings.value.mix)
         gauge("Top speed", 0.5f)
         assertEquals(0.5f, vm.settings.value.maxPower, 0.01f)
     }
@@ -192,7 +243,7 @@ class DriveTabTest : UiHarness() {
         assertTrue(vm.pads.value.isEmpty())
         rule.onNodeWithContentDescription("Turn dome left").performTouchInput { down(center) }; idleFor(200)
         rule.onNodeWithContentDescription("Turn dome left").performTouchInput { up() }; idle()
-        tapFirst("Sound")
+        tapFirst("Chatter")
         assertTrue(link.has(Frames.playRandom(1)))
         tapFirst("Fire jets")
         assertTrue(link.has(Frames.playRandom(12)))
@@ -202,7 +253,10 @@ class DriveTabTest : UiHarness() {
 
     @Test fun buttonModeWithoutAnAccessory() {
         make(roster(build = DroidBuild())) { putString("mix", "BUTTONS") }; show(Dest.Drive)
-        rule.onAllNodesWithText("No accessory").onFirst().assertIsNotEnabled()
+        // nothing to fire, so no key for it
+        rule.onNodeWithContentDescription("Forward").assertIsDisplayed()
+        rule.onNodeWithText("Fire jets").assertDoesNotExist()
+        rule.onNodeWithText("Fire blasters").assertDoesNotExist()
     }
 
     @Test fun routineNameOnTheStopKey() {
@@ -217,19 +271,48 @@ class DriveTabTest : UiHarness() {
 class LandscapeTest : UiHarness() {
     @Test fun driveSideways() {
         make(); show(Dest.Drive)
+        // one stick: the stick on the left, the dome keys on the right, everything on screen at once
         rule.onNodeWithContentDescription("Drive stick").assertIsDisplayed()
-        driveMode("Tank")
-        rule.onNodeWithContentDescription("Left wheel stick").assertIsDisplayed()
+        listOf("Turn dome left", "Turn dome right", "Center dome").forEach { rule.onNodeWithContentDescription(it).assertIsDisplayed() }
+        rule.onNodeWithText("Stop").assertIsDisplayed()
+        fun at(d: String) = rule.onNodeWithContentDescription(d).fetchSemanticsNode().boundsInRoot
+        // Center sits over the two turn keys
+        assertTrue(at("Center dome").bottom <= at("Turn dome left").top)
+        driveMode("2 sticks")
+        listOf("Forward and back stick", "Steer stick", "Turn dome left", "Center dome").forEach { rule.onNodeWithContentDescription(it).assertIsDisplayed() }
+        driveMode("Buttons")
+        listOf("Forward", "Back", "Turn left", "Turn right", "Turn dome right").forEach { rule.onNodeWithContentDescription(it).assertIsDisplayed() }
+        // buttons: forward over back on the left; on the right Center, the dome keys, then steering under them
+        assertTrue(at("Forward").bottom <= at("Back").top)
+        assertTrue(at("Back").right <= at("Turn left").left)
+        assertTrue(at("Center dome").bottom <= at("Turn dome left").top)
+        assertTrue(at("Turn dome left").bottom <= at("Turn left").top)
+        assertEquals(at("Turn dome right").left, at("Turn right").left, 1f)
+        rule.onNodeWithContentDescription("Turn right").performTouchInput { down(center) }; idleFor(200)
+        assertTrue(io.droidremote.Pad.RIGHT in vm.pads.value)
+        rule.onNodeWithContentDescription("Turn right").performTouchInput { up() }; idle()
     }
 
-    @Test fun sidewaysTheBarIsARailAndLightsSplit() {
+    @Test fun sidewaysTheBarIsARailAndTheDroidSplits() {
         make(); show(Dest.Drive)
-        rule.onNodeWithText("Lights").performClick(); idle()
+        rule.onNodeWithText("Droid").performClick(); idle()
         rule.onNodeWithContentDescription("Drawing of R5-K7", substring = true).assertIsDisplayed()
         // the keys sit beside the drawing rather than under it
-        rule.onNodeWithText("Dome").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Turn dome left").assertIsDisplayed()
         tapFirst("Left")
         assertEquals(DOME_LIGHT_BITS.first(), vm.ledsOn.value and DOME_LIGHT_BITS.first())
+    }
+
+    @Test fun soundsSideways() {
+        make(); show(Dest.Sounds)
+        rule.onNodeWithText("Market").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Track 6").assertIsDisplayed()
+    }
+
+    @Test fun shareSideways() {
+        make(); show(Dest.Share)
+        rule.onNodeWithContentDescription("Card for R5-K7", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Share R5-K7").assertIsDisplayed()
     }
 
     @Test fun buildSheetSideways() {
@@ -244,32 +327,41 @@ class LandscapeTest : UiHarness() {
 class SoundTabTest : UiHarness() {
     @Test fun tracksPlayAndLongPressMarksSilent() {
         make(); show(Dest.Sounds); connect()
-        tap("Next track in the last group played")
+        // one set of keys, for whichever bank is picked; the first bank to start with
+        tap("Next track")
         assertTrue(link.has(Frames.cycleTrack()))
-        rule.onAllNodesWithText("Random").onFirst().performClick(); idle()
+        rule.onNodeWithContentDescription("Random from", substring = true).performScrollTo().performClick(); idle()
         assertTrue(link.has(Frames.playRandom(1)))
-        rule.onAllNodesWithText("3").onFirst().performClick(); idle()
+        rule.onNodeWithContentDescription("Track 3").performScrollTo().performClick(); idle()
         Frames.playTrack(1, 3).forEach { assertTrue(link.has(it)) }
-        rule.onAllNodesWithText("6").onFirst().performTouchInput { longClick() }; idle()
-        assertTrue(vm.silentTracks.value.isSilent(1, 1, 6))
+        assertEquals(1, rule.onAllNodes(hasContentDescription("Track 3")).fetchSemanticsNodes().size)
+        // another bank: the same keys now play from it
+        tap("Resistance")
+        rule.onNodeWithContentDescription("Track 2").performScrollTo().performClick(); idle()
+        Frames.playTrack(3, 2).forEach { assertTrue(link.has(it)) }
+        rule.onNodeWithContentDescription("Track 6").performScrollTo().performTouchInput { longClick() }; idle()
+        assertTrue(vm.silentTracks.value.isSilent(1, 3, 6))
         rule.onNode(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "silent on this chip")).assertExists()
         gauge("Volume", 10f)
         assertEquals(10, vm.volume.value)
-        rule.find("Thruster accessory").assertExists()
+        tap("Thruster")
+        rule.onNodeWithText("Thruster accessory").assertExists()
+        rule.onNodeWithContentDescription("Random from Thruster accessory").performScrollTo().performClick(); idle()
+        assertTrue(link.has(Frames.playRandom(12)))
     }
 }
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
-class LightsTabTest : UiHarness() {
+class DroidTabTest : UiHarness() {
     @Test fun lightsAndFigure() {
-        make(); show(Dest.Lights); connect()
+        make(); show(Dest.Droid); connect()
         rule.onNodeWithText("This drawing is a guess", substring = true).assertIsDisplayed()
         tapFirst("Left")
         assertEquals(DOME_LIGHT_BITS.first(), vm.ledsOn.value and DOME_LIGHT_BITS.first())
-        tapFirst("Unmapped bits")
-        tapFirst("Bit 32")
+        // the probe keys for unmapped bits live in the Workshop now
+        rule.onNodeWithText("Bit 32").assertDoesNotExist()
         rule.onNodeWithText("All lights").performScrollTo().performClick(); idle()
         assertEquals(RUnitLed.ALL, vm.ledsOn.value and RUnitLed.ALL)
         rule.onNodeWithText("All lights").performScrollTo().performClick(); idle()
@@ -280,17 +372,76 @@ class LightsTabTest : UiHarness() {
         fig.performCustomAccessibilityActionWithLabel("Play a sound")
         assertTrue(link.has(Frames.playRandom(1)))
         fig.performCustomAccessibilityActionWithLabel("Turn dome left")
-        fig.performTouchInput { click(center) }
+        idleFor(600)
+        // a finger across the drawing turns the dome for as long as it's held off-centre
+        vm.updateSettings { it.copy(domeViaMotor2 = true) }
+        link.sent.clear()
+        fig.performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(width / 3f, 0f)) }
+        idleFor(300)
+        assertTrue(headTurning())
+        fig.performTouchInput { up() }
         idleFor(500)
+        // and the same three keys as on Drive sit under it
+        rule.onNodeWithContentDescription("Center dome").performScrollTo().performClick(); idle()
+        assertTrue(link.has(Frames.centerHead()))
         tapFirst("Fill in its build")
         assertNotNull(vm.buildEdit.value)
     }
 
+    @Test fun shareFromTheDroidScreen() {
+        make(roster(build = DroidBuild().toggle(io.droidremote.roster.Accessory.DETAIL))); show(Dest.Droid)
+        tapFirst("Share")
+        rule.onNodeWithText("Share your droid").assertIsDisplayed()
+        val card = rule.onNodeWithContentDescription("Card for R5-K7", substring = true)
+        card.assertIsDisplayed()
+        card.assert(hasContentDescription("Dome: R2, silver and blue", substring = true))
+        card.assert(hasContentDescription("Fitted: Body detail pieces", substring = true))
+        card.assert(hasContentDescription("Registry BSO-", substring = true))
+        tapFirst("Backdrop"); tapFirst("Hologram")
+        rule.onNodeWithText("Thrown up by a projector.").assertExists()
+        // the picture can't be rendered off a device, so here the key either opens the share sheet or says why not
+        tapFirst("Share R5-K7"); idleFor(200)
+        val sent = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
+        assertTrue(sent != null || rule.onAllNodesWithText("Couldn't make the picture", substring = true).fetchSemanticsNodes().isNotEmpty())
+        back()
+        rule.onNodeWithText("Share").assertExists()
+    }
+
+    @Test fun theCardIsSentAsAPicture() {
+        make(roster(build = DroidBuild()))
+        val record = DroidRecord.of(vm.roster.value.active!!) { "today" }
+        // the registry number is the droid's own, steady, and says nothing of its address
+        assertEquals(record.registry, DroidRecord.of(vm.roster.value.active!!) { "today" }.registry)
+        assertTrue(Regex("BSO-[0-9A-Z]{3}-[0-9A-Z]{3}").matches(record.registry))
+        assertFalse(record.spoken.contains(R5))
+        // a BB unit has a head and no legs; an unclaimed date is left off
+        val bb = DroidRecord.of(vm.roster.value.find(BB)!!) { "today" }
+        assertTrue(bb.lines.any { it.label == "Head" })
+        assertTrue(bb.lines.none { it.label == "Legs" || it.label == "Claimed" })
+        assertEquals("today", DroidRecord.of(vm.roster.value.active!!.copy(claimedAt = 5)) { "today" }.lines.last().value)
+        // FileProvider matches paths by "/", so the hand-off itself only runs where that's the separator (CI, a phone)
+        org.junit.Assume.assumeTrue(java.io.File.separatorChar == '/')
+        sendCard(app, android.graphics.Bitmap.createBitmap(40, 50, android.graphics.Bitmap.Config.ARGB_8888), record)
+        val chooser = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
+        assertEquals(android.content.Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION")
+        val send = chooser.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
+        assertEquals("image/png", send.type)
+        @Suppress("DEPRECATION")
+        val uri = send.getParcelableExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM)!!
+        assertTrue(uri.toString().endsWith("/share/droid-card.png"))
+        assertTrue(java.io.File(app.cacheDir, "share/droid-card.png").length() > 0)
+    }
+
     @Test fun domeLightCheck() {
-        make(roster(build = DroidBuild())); show(Dest.Lights)
+        make(roster(build = DroidBuild())); show(Dest.Droid)
         rule.onNodeWithText("Not checked on", substring = true).assertExists()
-        tapFirst("Dome light check")
+        // the check is a Workshop page, a key away from the lights it sorts out
+        tapFirst("Check the lights")
+        rule.onNodeWithText("Dome lights").assertIsDisplayed()
         rule.onNodeWithText("Connect to run the check.").assertExists()
+        tapFirst("Bit 32")
+        assertEquals(32, vm.ledsOn.value and 32)
         connect()
         tapFirst("Check this dome's lights")
         rule.onNodeWithText("Light 1 of 3").assertIsDisplayed()
@@ -301,25 +452,44 @@ class LightsTabTest : UiHarness() {
         tapFirst("Start over"); tapFirst("Left"); tapFirst("Middle"); tapFirst("Right")
         tapFirst("Save")
         rule.onNodeWithText("Checked on", substring = true).assertExists()
-        tapFirst("Dome light check")
         tapFirst("Check again"); tapFirst("Cancel")
-        tapFirst("Dome light check")
+        // once checked, the Droid screen stops calling its keys a guess
+        back()
+        rule.onNodeWithText("Not checked on", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Check the lights").assertDoesNotExist()
+    }
+
+    @Test fun aCheckedDomeCanBeForgotten() {
+        make(roster(build = DroidBuild()))
+        val dome = DroidBuild().domeStyle
+        prefs.edit().putString("dome_lights", io.droidremote.roster.DomeLights.encode(mapOf(dome to DOME_LIGHT_BITS.associateWith { io.droidremote.roster.LightSpot.MID }))).commit()
+        make(null); show(Dest.DomeLights)
         tapFirst("Forget")
         assertTrue(vm.domeLights.value.isEmpty())
     }
 
     @Test fun bbShowsEveryBit() {
-        make(Roster(listOf(io.droidremote.roster.SavedDroid(BB, "BB", 0x02, build = DroidBuild.defaultFor(DroidLine.BB))), BB)); show(Dest.Lights)
-        rule.onNodeWithText("Bit ${DOME_LIGHT_BITS.first()}").assertIsDisplayed()
+        make(Roster(listOf(io.droidremote.roster.SavedDroid(BB, "BB", 0x02, build = DroidBuild.defaultFor(DroidLine.BB))), BB)); show(Dest.Droid)
+        rule.onNodeWithText("Bit ${DOME_LIGHT_BITS.first()}").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Check the lights").assertDoesNotExist()
+    }
+
+    @Test fun bbHasNoDomeCheck() {
+        make(Roster(listOf(io.droidremote.roster.SavedDroid(BB, "BB", 0x02, build = DroidBuild.defaultFor(DroidLine.BB))), BB)); show(Dest.DomeLights)
         rule.onNodeWithText("Which lights a BB's head shows", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun withNoDroidTheDroidScreenOffersToClaimOne() {
+        make(Roster()); show(Dest.Droid)
+        rule.onNodeWithText("No droids yet", substring = true).assertIsDisplayed()
     }
 
     @Test fun twoLightsInOneSpotGetTheirBits() {
         make(roster(build = DroidBuild()))
         val dome = DroidBuild().domeStyle
         prefs.edit().putString("dome_lights", io.droidremote.roster.DomeLights.encode(mapOf(dome to DOME_LIGHT_BITS.associateWith { io.droidremote.roster.LightSpot.MID }))).commit()
-        make(null); show(Dest.Lights)
-        rule.onNodeWithText("Middle (${DOME_LIGHT_BITS.first()})").assertIsDisplayed()
+        make(null); show(Dest.Droid)
+        rule.onNodeWithText("Middle (${DOME_LIGHT_BITS.first()})").performScrollTo().assertIsDisplayed()
     }
 }
 
@@ -424,7 +594,7 @@ class BeaconsConsoleSetupTest : UiHarness() {
         make(); show(Dest.Beacons)
         tapFirst(Beacons.LOCATIONS.last().second)
         gauge("React at most every", 5f)
-        gauge("Only react closer than", 40f)
+        gauge("Ignore a signal weaker than", 40f)
         tapFirst("Broadcast location")
         assertEquals("Location ${Beacons.LOCATIONS.last().first}", vm.beaconActive.value)
         rule.onNodeWithText("Broadcasting", substring = true).assertIsDisplayed()
@@ -453,9 +623,10 @@ class BeaconsConsoleSetupTest : UiHarness() {
 
     @Test fun sticksPage() {
         make(); show(Dest.Sticks)
-        tapFirst("Tank")
-        assertEquals(MixMode.TANK, vm.settings.value.mix)
-        rule.onNodeWithText("One stick per wheel", substring = true).assertExists()
+        tapFirst("2 sticks")
+        assertEquals(MixMode.SPLIT, vm.settings.value.mix)
+        rule.onNodeWithText("another to steer", substring = true).assertExists()
+        rule.onNodeWithText("Tank").assertDoesNotExist()
         tapFirst("Drive like the remote")
         assertFalse(vm.settings.value.digitalDrive)
         rule.onNodeWithText("Speed follows how far", substring = true).assertExists()
@@ -484,17 +655,60 @@ class BeaconsConsoleSetupTest : UiHarness() {
         tapFirst("Chirp on connect")
         assertFalse(vm.settings.value.chirpOnConnect)
         listOf(
-            "Your droids" to "Who's nearby?", "Motors and wiring" to "Hold to calibrate drive", "Sticks" to "Drive like the remote",
-            "Gamepad" to "Start, Select", "Backdrop" to "Use your own photo", "Part art" to "Load SVG or ZIP files",
-            "Beacons" to "Broadcast location", "Console" to "Firmware info",
+            "Your droids" to "Who's nearby?", "Motors and wiring" to "Hold to calibrate drive", "Dome lights" to "Unmapped bits",
+            "Driving" to "Drive like the remote", "Gamepad" to "Sticks and triggers", "Backdrop" to "Use your own photo",
+            "Part art" to "Load SVG or ZIP files", "Beacons" to "Broadcast location", "Console" to "Firmware info",
         ).forEach { (row, onPage) ->
             tap(row)
             rule.onNodeWithText(onPage).assertExists()
             // a page has no navigation bar, only its back key
-            rule.onNodeWithText("Lights").assertDoesNotExist()
+            rule.onNodeWithText("Sounds").assertDoesNotExist()
             back()
-            rule.onNodeWithText("Lights").assertIsDisplayed()
+            rule.onNodeWithText("Sounds").assertIsDisplayed()
         }
+    }
+
+    @Test fun gamepadButtonsCanBeRebound() {
+        make(); show(Dest.Gamepad)
+        rule.onNodeWithText("Turn the dome, left and right").assertExists()
+        // nothing changed yet, so nothing to put back
+        rule.onNodeWithText("Back to the usual layout").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithContentDescription("L1: Stop everything", substring = true).performScrollTo().performClick(); idle()
+        rule.onNodeWithText("Park or unpark").performClick(); idle()
+        assertEquals(io.droidremote.PadAction.PARK, vm.padBindings.value[io.droidremote.PadButton.L1])
+        rule.onNodeWithContentDescription("L1: Park or unpark", substring = true).assertExists()
+        // a press on the pad lights its row, and does the new job
+        vm.padKey(io.droidremote.PadButton.L1, true); vm.padKey(io.droidremote.PadButton.L1, false); idle()
+        assertTrue(vm.roster.value.active!!.parked)
+        tapFirst("Back to the usual layout")
+        assertEquals(io.droidremote.PadBindings.DEFAULT, vm.padBindings.value)
+        // in Buttons mode the page says the D-pad is taken
+        vm.updateSettings { it.copy(mix = MixMode.BUTTONS) }; idle()
+        rule.onNodeWithText("You're driving with buttons", substring = true).assertExists()
+        vm.updateSettings { it.copy(mix = MixMode.SPLIT) }; idle()
+        rule.onNodeWithText("Steers").assertExists()
+    }
+
+    @Test fun workshopSumsUpTheGamepadAndTheDome() {
+        make(roster(build = DroidBuild())); show(Dest.Workshop)
+        rule.find("Not checked on R2 domes yet").assertExists()
+        rule.find("What each button does; the usual layout").assertExists()
+        vm.bindPad(io.droidremote.PadButton.A, io.droidremote.PadAction.PARK); idle()
+        rule.find("What each button does; 1 changed").assertExists()
+    }
+
+    @Test fun beaconsCarryTheFlagsWhenAsked() {
+        make(); show(Dest.Beacons)
+        tapFirst("Broadcast location")
+        assertFalse(radio.beaconFlags)
+        // the most forgiving settings to start from
+        assertTrue(radio.beacons.last().contentEquals(Beacons.location(2, 1, 80)))
+        tapFirst("If the droid doesn't react")
+        tapFirst("Send the flags field too")
+        tapFirst("Broadcast location")
+        assertTrue(radio.beaconFlags)
+        tapFirst("Another droid"); tapFirst("Broadcast droid")
+        assertTrue(radio.beaconFlags)
     }
 
     @Test fun calibrationByHolding() {

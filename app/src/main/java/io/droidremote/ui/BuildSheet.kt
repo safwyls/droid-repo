@@ -1,6 +1,7 @@
 package io.droidremote.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
 import io.droidremote.roster.BodyStyle
 import io.droidremote.roster.PartsCatalog
 import io.droidremote.roster.Slot
@@ -138,7 +140,8 @@ fun BuildSheet(build: DroidBuild, onChange: (DroidBuild) -> Unit, modifier: Modi
                 Accessory.entries.forEach { a ->
                     SwitchRow(a.label, a in build.accessories, ACCESSORY_HINT[a]) { onChange(build.toggle(a)) }
                     if (a in build.accessories && a.colors.size > 1) {
-                        PaintRow("Color", build.accent(a), a.colors) { onChange(build.withAccent(a, it)) }
+                        PaintRow(if (a.pieces.isEmpty()) "Color" else "All pieces", build.accent(a), a.colors) { onChange(build.withAccent(a, it)) }
+                        if (a.pieces.isNotEmpty()) PiecePaint(a, build, onChange)
                         Spacer(Modifier.height(6.dp))
                     }
                 }
@@ -217,17 +220,99 @@ private fun PartTile(stamp: String, name: String, selected: Boolean, onClick: ()
     }
 }
 
+/**
+ * The pieces of one accessory, each with its own paint: the two body detail pieces needn't match, nor the
+ * panels. Folded away until asked for; switching it off puts every piece back to the one colour.
+ */
+@Composable
+private fun PiecePaint(a: Accessory, build: DroidBuild, onChange: (DroidBuild) -> Unit) {
+    var each by remember(a) { mutableStateOf(build.mixed(a)) }
+    SwitchRow("A color for each piece", each || build.mixed(a), "For ${a.label.lowercase()} that don't all match") {
+        each = it
+        if (!it) onChange(build.withAccent(a, build.accent(a)))
+    }
+    if (each || build.mixed(a)) a.pieces.forEachIndexed { i, piece ->
+        PaintRow(piece, build.pieceColor(a, i + 1), a.colors) { onChange(build.withPieceColor(a, i + 1, it)) }
+    }
+}
+
+/** A row of paints to pick from, ending in a pot to mix your own. */
 @Composable
 private fun PaintRow(label: String, selected: String, choices: List<String> = PartColors.ALL.map { it.id }, onPick: (String) -> Unit) {
+    var mixing by remember { mutableStateOf(false) }
+    val custom = PartColors.custom(selected)
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
             Spacer(Modifier.width(8.dp))
-            Text(PartColors[selected].label, style = MaterialTheme.typography.labelMedium, color = Batuu.Canvas)
+            Text(
+                PartColors[selected].label + if (custom) " $selected" else "",
+                style = MaterialTheme.typography.labelMedium, color = Batuu.Canvas,
+            )
         }
         Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            choices.map { PartColors[it] }.forEach { s -> PaintChip(s, s.id == selected) { onPick(s.id) } }
+        // the paints scroll; the pot for mixing your own stays put at the end, where it can't be scrolled out of sight
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                choices.map { PartColors[it] }.forEach { s -> PaintChip(s, s.id == selected) { onPick(s.id) } }
+            }
+            Spacer(Modifier.width(4.dp))
+            MixChip(label, selected.takeIf { custom }) { mixing = true }
+        }
+    }
+    if (mixing) PaintMixer(label, PartColors[selected].argb.toInt(), onPick = { mixing = false; onPick(it) }, onDismiss = { mixing = false })
+}
+
+/** The pot at the end of a paint row: the mixed colour when one is in use, a wheel of colours when not. */
+@Composable
+private fun MixChip(label: String, mixed: String?, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Mix your own ${label.lowercase()}" }
+            .drawBehind {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val r = size.minDimension / 2f * 0.82f
+                drawCircle(if (mixed != null) Batuu.Verdigris else Batuu.StoneDeep, r, c)
+                val inner = r * 0.74f
+                if (mixed != null) drawCircle(Color(PartColors[mixed].argb.toInt()), inner, c)
+                else drawCircle(Brush.sweepGradient(listOf(0f, 60f, 120f, 180f, 240f, 300f, 360f).map { Color.hsv(it % 360f, 0.75f, 0.9f) }, c), inner, c)
+                drawCircle(Color.Black.copy(alpha = 0.55f), inner, c, style = Stroke(1.dp.toPx()))
+                // a plus, so the wheel reads as "add one" and not as a seventeenth paint
+                if (mixed == null) {
+                    val a = inner * 0.42f; val w = 2.dp.toPx()
+                    drawLine(Color.White, c - Offset(a, 0f), c + Offset(a, 0f), w); drawLine(Color.White, c - Offset(0f, a), c + Offset(0f, a), w)
+                }
+            },
+    )
+}
+
+/** Mixes a colour from hue, strength and brightness, with the result shown as it goes. */
+@Composable
+private fun PaintMixer(label: String, start: Int, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(start, it) } }
+    var hue by remember { mutableStateOf(hsv[0]) }
+    var strength by remember { mutableStateOf(hsv[1]) }
+    var light by remember { mutableStateOf(hsv[2]) }
+    val rgb = android.graphics.Color.HSVToColor(floatArrayOf(hue, strength, light))
+    val id = PartColors.custom(rgb)
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().plate(Batuu.Panel, 14.dp, rivets = true).padding(20.dp)) {
+            Text("Mix a color", style = MaterialTheme.typography.titleLarge, color = Batuu.Canvas)
+            Text("$label, $id", style = MaterialTheme.typography.labelMedium, color = Batuu.Dust)
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier.fillMaxWidth().height(48.dp).plate(Color(rgb), 8.dp)
+                    .semantics { contentDescription = "The mixed color, $id" },
+            )
+            Gauge("Hue", hue, 0f..359f, "${hue.toInt()}°") { hue = it }
+            Gauge("Strength", strength, 0f..1f, "${(strength * 100).toInt()}%") { strength = it }
+            Gauge("Brightness", light, 0f..1f, "${(light * 100).toInt()}%") { light = it }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlateButton("Use this color", { onPick(id) }, tone = Tone.Ochre)
+                PlateButton("Cancel", onDismiss)
+            }
         }
     }
 }

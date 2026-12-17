@@ -66,16 +66,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /**
- * How the sticks drive. ARCADE: one stick drives, the other turns the dome. SPLIT: one stick for
- * forward and back, the other for steering. TANK: one stick per wheel. Split and tank put the dome on its own small stick.
+ * How the wheels are driven. ARCADE: one stick drives and steers. SPLIT: one stick for forward and back,
+ * another for steering. The dome is never on a stick: it has its own left, center and right keys.
  */
 enum class MixMode {
-    ARCADE, SPLIT, TANK,
+    ARCADE, SPLIT,
 
-    /** Keys laid out like the droid's own remote: four direction keys, dome keys, sound and accessory. */
-    BUTTONS;
-
-    val domeOnOwnStick: Boolean get() = this == SPLIT || this == TANK
+    /** Four direction keys like the droid's own remote, at its fixed speeds. */
+    BUTTONS,
 }
 
 /** A direction key in button mode. */
@@ -185,8 +183,6 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
     private var connectingAddress: String? = null
 
     // ---- drive targets, -1..1 ----
-    @Volatile private var manualLeft = 0f
-    @Volatile private var manualRight = 0f
     @Volatile private var manualDome = 0f
     @Volatile private var routineLeft = 0
     @Volatile private var routineRight = 0
@@ -478,7 +474,8 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         }
     }
 
-    fun claimConfirm() = _claim.update { it?.copy(step = ClaimStep.BOLT) }
+    /** A bolt seats once, so with it already seated the build step is next. */
+    fun claimConfirm() = _claim.update { it?.copy(step = if (it.boltSeated) ClaimStep.BUILD else ClaimStep.BOLT) }
 
     fun claimReject() {
         if (link.state.value != LinkState.DISCONNECTED) disconnect()
@@ -529,13 +526,16 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         log("Claimed ${d.name}")
     }
 
-    /** Step back through the flow; from the scanner this closes it. */
+    /**
+     * Step back through the flow; from the scanner this closes it. Back from the build step passes
+     * over the seated bolt, which has nothing left to press and no way forward.
+     */
     fun claimBack() {
         when (_claim.value?.step) {
             ClaimStep.SCAN, null -> claimCancel()
             ClaimStep.IDENTIFY -> claimReject()
             ClaimStep.BOLT -> _claim.update { it?.copy(step = ClaimStep.IDENTIFY) }
-            ClaimStep.BUILD -> _claim.update { it?.copy(step = ClaimStep.BOLT) }
+            ClaimStep.BUILD -> _claim.update { it?.copy(step = if (it.boltSeated) ClaimStep.IDENTIFY else ClaimStep.BOLT) }
             ClaimStep.TAG -> _claim.update { it?.copy(step = ClaimStep.BUILD) }
         }
     }
@@ -625,12 +625,6 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
     @Volatile private var stickX = 0f
     @Volatile private var stickY = 0f
 
-    /** Tank input; null leaves that side unchanged (each touch stick drives one wheel). */
-    fun setTank(left: Float?, right: Float?) {
-        if (left != null) manualLeft = left.coerceIn(-1f, 1f)
-        if (right != null) manualRight = right.coerceIn(-1f, 1f)
-    }
-
     @Volatile private var splitThrottle = 0f
     @Volatile private var splitTurn = 0f
 
@@ -666,11 +660,22 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         if (now.isEmpty()) setArcade(padStickX, padStickY) else setArcade(k(Pad.RIGHT) - k(Pad.LEFT), k(Pad.FORWARD) - k(Pad.BACK))
     }
 
-    /** A dome key went down or up: -1 turns it left, 1 right. */
+    /** A dome key went down or up, on screen or on a gamepad: -1 turns it left, 1 right. */
     fun holdDome(dir: Int, down: Boolean) {
         if (down) domeKeys += dir.sign else domeKeys -= dir.sign
-        setDome(domeKeys.sum().toFloat())
+        _domeHeld.value = domeKeys.sum().sign
+        domeFromKeysAndPad()
     }
+
+    private val _domeHeld = MutableStateFlow(0)
+    /** Which way the dome keys are turning it: -1, 0 or 1. */
+    val domeHeld: StateFlow<Int> = _domeHeld
+
+    @Volatile private var padDome = 0f
+    @Volatile private var padTrigger = 0f
+
+    /** The dome keys and a gamepad's stick and triggers add up, so one never wipes out another. */
+    private fun domeFromKeysAndPad() = setDome(domeKeys.sum() + padDome + padTrigger)
 
     /**
      * The remote's accessory key: the jets' or blasters' sound from the chip, with their lights flashed.
@@ -703,7 +708,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
     fun setParked(on: Boolean) {
         val a = _roster.value.active ?: return
         if (on) {
-            manualLeft = 0f; manualRight = 0f; splitThrottle = 0f; splitTurn = 0f; stickX = 0f; stickY = 0f
+            splitThrottle = 0f; splitTurn = 0f; stickX = 0f; stickY = 0f
             routineLeft = 0; routineRight = 0
             if (_calibration.value?.first == CalTarget.DRIVE) cancelCalibration()
         }
@@ -796,11 +801,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
                 else -> {
                     // the keys of button mode always drive like the remote, whatever the stick setting
                     val digital = s.digitalDrive || s.mix == MixMode.BUTTONS
-                    val w = if (s.mix == MixMode.TANK) {
-                        DriveMix.Wheels(DriveMix.tank(manualLeft, s.deadzone, digital), DriveMix.tank(manualRight, s.deadzone, digital))
-                    } else {
-                        DriveMix.arcade(stickX, stickY, s.turnPower, s.deadzone, digital)
-                    }
+                    val w = DriveMix.arcade(stickX, stickY, s.turnPower, s.deadzone, digital)
                     // the mixer already applied the deadzone; button driving has no curve, it's one speed
                     val expo = if (digital) 0f else s.expo
                     intArrayOf(
@@ -848,10 +849,10 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     /** Zero every motor in both directions, no ramp. */
     private suspend fun stopAllNow() {
-        manualLeft = 0f; manualRight = 0f; manualDome = 0f
+        manualDome = 0f
         splitThrottle = 0f; splitTurn = 0f; stickX = 0f; stickY = 0f
         // forget held keys too: a key let go while the app was away never sends its release
-        _pads.value = emptySet(); domeKeys.clear(); padStickX = 0f; padStickY = 0f
+        _pads.value = emptySet(); domeKeys.clear(); _domeHeld.value = 0; padStickX = 0f; padStickY = 0f; padDome = 0f; padTrigger = 0f
         routineLeft = 0; routineRight = 0; routineDome = 0
         if (link.state.value != LinkState.READY) return
         for (m in listOf(Motor.LEFT, Motor.RIGHT, Motor.HEAD)) for (d in Direction.entries) {
@@ -1129,15 +1130,15 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     // ---------------- beacons ----------------
 
-    fun startLocationBeacon(location: Int, reactMinutes: Int, minRssi: Int) {
-        radio.startBeacon(Beacons.location(location, reactMinutes, minRssi)) { ok ->
+    fun startLocationBeacon(location: Int, reactMinutes: Int, minRssi: Int, flags: Boolean = false) {
+        radio.startBeacon(Beacons.location(location, reactMinutes, minRssi), flags) { ok ->
             _beaconActive.value = if (ok) "Location $location" else null
             if (ok) log("Beaconing location $location (react every ${reactMinutes}m, -${minRssi}dBm)")
         }
     }
 
-    fun startDroidBeacon(personality: Int, affiliation: Int) {
-        radio.startBeacon(Beacons.droid(personality, affiliation)) { ok ->
+    fun startDroidBeacon(personality: Int, affiliation: Int, flags: Boolean = false) {
+        radio.startBeacon(Beacons.droid(personality, affiliation), flags) { ok ->
             _beaconActive.value = if (ok) "Droid 0x%02x".format(personality) else null
             if (ok) log("Beaconing as droid personality 0x%02x".format(personality))
         }
@@ -1150,18 +1151,63 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
 
     // ---------------- gamepad ----------------
 
+    /**
+     * The left stick drives. The right stick turns the dome, except in split mode, where it steers. Held
+     * direction keys win over the stick, and the stick mustn't wipe them out on every motion event.
+     */
     fun onGamepadSticks(lx: Float, ly: Float, rx: Float, ry: Float) {
-        when (_settings.value.mix) {
-            MixMode.ARCADE -> { setArcade(lx, -ly); setDome(rx) }
-            // the D-pad's keys come through holdPad; the stick mustn't wipe them out on every motion event
-            MixMode.BUTTONS -> { padStickX = lx; padStickY = -ly; buttonDrive(); setDome(rx) }
-            MixMode.SPLIT -> setSplit(-ly, rx)
-            MixMode.TANK -> setTank(-ly, -ry)
-        }
+        val split = _settings.value.mix == MixMode.SPLIT
+        padStickX = if (split) rx else lx
+        padStickY = -ly
+        buttonDrive()
+        padDome = if (split) 0f else rx
+        domeFromKeysAndPad()
     }
 
+    /** The triggers turn the dome in every mode: left trigger left, right trigger right. */
     fun onGamepadTriggers(l2: Float, r2: Float) {
-        if (_settings.value.mix.domeOnOwnStick) setDome(r2 - l2)
+        padTrigger = r2 - l2
+        domeFromKeysAndPad()
+    }
+
+    private val _padBindings = MutableStateFlow(PadBindings.decode(prefs.getString("pad_bindings", null)))
+    val padBindings: StateFlow<Map<PadButton, PadAction>> = _padBindings
+
+    private val _padPressed = MutableStateFlow<PadButton?>(null)
+    /** The gamepad button pressed last, so the Gamepad page can show which row it is. */
+    val padPressed: StateFlow<PadButton?> = _padPressed
+
+    fun bindPad(button: PadButton, action: PadAction) = savePadBindings(_padBindings.value + (button to action))
+    fun resetPadBindings() = savePadBindings(PadBindings.DEFAULT)
+
+    private fun savePadBindings(m: Map<PadButton, PadAction>) {
+        _padBindings.value = m
+        prefs.edit { putString("pad_bindings", PadBindings.encode(m)) }
+    }
+
+    /** A gamepad button went down or up. In Buttons mode the D-pad is the remote's direction keys, whatever it's bound to. */
+    fun padKey(button: PadButton, down: Boolean) {
+        if (down) _padPressed.value = button
+        val drives = button.drives?.takeIf { _settings.value.mix == MixMode.BUTTONS }
+        if (drives != null) { holdPad(drives, down); return }
+        val action = _padBindings.value[button] ?: PadAction.NONE
+        when (action) {
+            PadAction.DOME_LEFT -> holdDome(-1, down)
+            PadAction.DOME_RIGHT -> holdDome(1, down)
+            PadAction.FORWARD, PadAction.BACK, PadAction.TURN_LEFT, PadAction.TURN_RIGHT -> holdPad(action.pad!!, down)
+            else -> if (down) when (action) {
+                PadAction.STOP -> emergencyStop()
+                PadAction.PARK -> setParked(!isParked())
+                PadAction.ACCESSORY -> fireAccessory()
+                PadAction.CENTER_DOME -> centerDome()
+                PadAction.NEXT_TRACK -> cycleTrack()
+                PadAction.VOLUME_UP -> setVolume(_volume.value + 2)
+                PadAction.VOLUME_DOWN -> setVolume(_volume.value - 2)
+                PadAction.RUN_ROUTINE -> testDraft()
+                PadAction.STOP_ROUTINE -> stopRoutine()
+                else -> action.soundGroup?.let(::playRandom)
+            }
+        }
     }
 
     override fun onCleared() {

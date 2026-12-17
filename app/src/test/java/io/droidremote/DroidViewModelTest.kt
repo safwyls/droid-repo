@@ -253,13 +253,34 @@ class ClaimTest : VmHarness() {
         vm.claimConfirm(); vm.claimBoltSeated(); advance(3_000)
         vm.claimBuildDone()
         vm.claimBack(); assertEquals(ClaimStep.BUILD, vm.claim.value!!.step)
-        vm.claimBack(); assertEquals(ClaimStep.BOLT, vm.claim.value!!.step)
         vm.claimBack(); assertEquals(ClaimStep.IDENTIFY, vm.claim.value!!.step)
         vm.claimBack(); advance(10)
         assertEquals(ClaimStep.SCAN, vm.claim.value!!.step)
         assertEquals(LinkState.DISCONNECTED, link.state.value)
         vm.claimBack()
         assertNull(vm.claim.value)
+    }
+
+    @Test fun backFromBuildSkipsTheSeatedBoltAndForwardReturns() {
+        make(Roster())
+        vm.beginClaim()
+        vm.claimPick(radio.find("AA:BB:CC:DD:EE:FF")); advance(10)
+        vm.claimConfirm(); assertEquals(ClaimStep.BOLT, vm.claim.value!!.step)
+        vm.claimBack(); assertEquals(ClaimStep.IDENTIFY, vm.claim.value!!.step)
+        vm.claimConfirm(); vm.claimBoltSeated(); advance(3_000)
+        assertEquals(ClaimStep.BUILD, vm.claim.value!!.step)
+        vm.claimBack(); assertEquals(ClaimStep.IDENTIFY, vm.claim.value!!.step)
+        vm.claimConfirm(); assertEquals(ClaimStep.BUILD, vm.claim.value!!.step)
+    }
+
+    @Test fun backWhileTheBoltWakesTheDroidStillLeavesAWayForward() {
+        make(Roster())
+        vm.beginClaim()
+        vm.claimPick(radio.find("AA:BB:CC:DD:EE:FF")); advance(10)
+        vm.claimConfirm(); vm.claimBoltSeated()
+        vm.claimBack(); advance(3_000)
+        assertEquals(ClaimStep.IDENTIFY, vm.claim.value!!.step)
+        vm.claimConfirm(); assertEquals(ClaimStep.BUILD, vm.claim.value!!.step)
     }
 
     @Test fun cancellingAnUnclaimedDroidDropsTheLink() {
@@ -330,13 +351,21 @@ class DriveTest : VmHarness() {
         assertEquals(n, link.sent.size)
     }
 
-    @Test fun tankModeDrivesEachWheel() {
+    @Test fun aSavedTankModeBecomesOneStick() {
+        make { putString("mix", "TANK") }
+        assertEquals(MixMode.ARCADE, vm.settings.value.mix)
+    }
+
+    @Test fun theDomeKeysTurnItWhileHeld() {
         make(); connected()
-        vm.updateSettings { it.copy(mix = MixMode.TANK) }
-        vm.setTank(1f, null); advance(200)
-        assertTrue(wheels().all { it.first == Motor.LEFT.id })
-        vm.setTank(null, -1f); advance(200)
-        assertTrue(wheels().any { it.first == Motor.RIGHT.id && !it.second })
+        vm.updateSettings { it.copy(domeViaMotor2 = true) }
+        vm.holdDome(-1, true); advance(200)
+        assertEquals(-1, vm.domeHeld.value)
+        assertTrue(link.motors().any { it.first == Motor.HEAD.id && it.third > 0 })
+        vm.holdDome(-1, false); advance(400)
+        assertEquals(0, vm.domeHeld.value)
+        vm.holdDome(1, true); vm.emergencyStop(); advance(50)
+        assertEquals(0, vm.domeHeld.value)
     }
 
     @Test fun splitModeMixesTwoSticks() {
@@ -402,11 +431,66 @@ class DriveTest : VmHarness() {
         make(); connected()
         vm.onGamepadSticks(0f, -1f, 0.5f, 0f); vm.onGamepadTriggers(0f, 1f); advance(200)
         assertEquals(2, wheels().map { it.first }.toSet().size)
-        vm.updateSettings { it.copy(mix = MixMode.TANK) }
-        vm.onGamepadSticks(0f, 0f, 0f, 1f); vm.onGamepadTriggers(1f, 0f); advance(200)
-        vm.updateSettings { it.copy(mix = MixMode.SPLIT) }
+        vm.updateSettings { it.copy(mix = MixMode.SPLIT, domeViaMotor2 = true) }
+        vm.onGamepadSticks(0f, 0f, 0f, 0f); vm.onGamepadTriggers(0f, 0f); advance(400)
+        link.sent.clear()
+        // two sticks: the right one steers, so only a trigger is left to turn the dome
         vm.onGamepadSticks(0f, -1f, 1f, 0f); advance(200)
-        assertTrue(link.motors().isNotEmpty())
+        assertTrue(wheels().isNotEmpty())
+        assertTrue(link.motors().none { it.first == Motor.HEAD.id && it.third > 0 })
+        vm.onGamepadTriggers(1f, 0f); advance(200)
+        assertTrue(link.motors().any { it.first == Motor.HEAD.id && it.third > 0 })
+    }
+
+    @Test fun gamepadButtonsDoWhatTheyAreBoundTo() {
+        make(); connected()
+        assertEquals(PadBindings.DEFAULT, vm.padBindings.value)
+        // out of the box L1 stops everything
+        vm.setArcade(0f, 1f); advance(200); link.sent.clear()
+        vm.padKey(PadButton.L1, true); vm.padKey(PadButton.L1, false); advance(10)
+        assertEquals(PadButton.L1, vm.padPressed.value)
+        assertTrue(link.has(Frames.rotateHead(true, 0, 0)))
+        // rebound to hold the dome left, it turns the dome for as long as it's down
+        vm.bindPad(PadButton.L1, PadAction.DOME_LEFT)
+        link.sent.clear()
+        vm.padKey(PadButton.L1, true); advance(200)
+        assertEquals(-1, vm.domeHeld.value)
+        vm.padKey(PadButton.L1, false); advance(400)
+        assertEquals(0, vm.domeHeld.value)
+        // a drive action holds a direction key
+        vm.bindPad(PadButton.A, PadAction.FORWARD)
+        vm.padKey(PadButton.A, true); advance(200)
+        assertTrue(Pad.FORWARD in vm.pads.value)
+        vm.padKey(PadButton.A, false); advance(200)
+        assertTrue(vm.pads.value.isEmpty())
+        // every one-shot action runs without complaint, bound to one button in turn
+        PadAction.entries.filterNot { it.hold }.forEach { a ->
+            vm.bindPad(PadButton.B, a); vm.padKey(PadButton.B, true); vm.padKey(PadButton.B, false); advance(50)
+        }
+        assertEquals(PadAction.STOP_ROUTINE, vm.padBindings.value[PadButton.B])
+    }
+
+    @Test fun gamepadBindingsAreKeptAndCanBeReset() {
+        make()
+        vm.bindPad(PadButton.Y, PadAction.PARK)
+        assertEquals(PadAction.PARK, make(null).padBindings.value[PadButton.Y])
+        assertEquals(PadBindings.DEFAULT[PadButton.A], vm.padBindings.value[PadButton.A])
+        vm.resetPadBindings()
+        assertEquals(PadBindings.DEFAULT, make(null).padBindings.value)
+        // a mangled or outdated entry falls back to that button's default, not the whole map
+        assertEquals(PadBindings.DEFAULT, PadBindings.decode("Y=WARP;NOPE=STOP;garbage"))
+        assertEquals(PadAction.PARK, PadBindings.decode(PadBindings.encode(PadBindings.DEFAULT + (PadButton.Y to PadAction.PARK)))[PadButton.Y])
+        assertEquals(PadButton.A, PadButton.ofKey(android.view.KeyEvent.KEYCODE_BUTTON_A))
+        assertNull(PadButton.ofKey(android.view.KeyEvent.KEYCODE_SPACE))
+    }
+
+    @Test fun inButtonsModeTheDpadDrivesWhateverItIsBoundTo() {
+        make(); connected()
+        vm.updateSettings { it.copy(mix = MixMode.BUTTONS) }
+        vm.padKey(PadButton.UP, true); advance(200)
+        assertTrue(Pad.FORWARD in vm.pads.value)
+        vm.padKey(PadButton.UP, false); advance(200)
+        assertTrue(vm.pads.value.isEmpty())
     }
 }
 

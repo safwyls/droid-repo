@@ -471,7 +471,7 @@ fun Hint(text: String, modifier: Modifier = Modifier) =
 fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
 
 /** The app's own small icons, drawn as strokes on a 24-unit grid so they sit with the stencil type. */
-enum class Glyph { Drive, Sounds, Lights, Routines, Workshop, Back, Forward, Down, Up, Tune }
+enum class Glyph { Droid, Drive, Sounds, Routines, Workshop, Back, Forward, Down, Up, Tune }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, size: Dp = 24.dp) {
@@ -487,12 +487,13 @@ fun GlyphIcon(glyph: Glyph, modifier: Modifier = Modifier, tint: Color = LocalCo
             // a stick seen from above
             Glyph.Drive -> { drawCircle(tint, 9f * u, center, style = stroke); drawCircle(tint, 3.6f * u, center) }
             Glyph.Sounds -> { line(4f, 10f, 4f, 14f); line(9.3f, 6f, 9.3f, 18f); line(14.7f, 9f, 14.7f, 15f); line(20f, 4f, 20f, 20f) }
-            Glyph.Lights -> {
-                drawCircle(tint, 4f * u, center)
-                for (i in 0 until 8) {
-                    val a = i * (PI / 4).toFloat()
-                    line(12f + 7.2f * cos(a), 12f + 7.2f * sin(a), 12f + 10f * cos(a), 12f + 10f * sin(a))
-                }
+            // an astromech from the front: dome with its eye, body, a leg each side
+            Glyph.Droid -> {
+                drawArc(tint, 180f, 180f, false, Offset(6.5f * u, 4f * u), Size(11f * u, 11f * u), style = stroke)
+                line(6.5f, 9.5f, 17.5f, 9.5f)
+                drawCircle(tint, 1.3f * u, Offset(12f * u, 6.8f * u))
+                bend(7.5f, 12.5f, 7.5f, 19.5f, 16.5f, 19.5f, 16.5f, 12.5f, 7.5f, 12.5f)
+                line(3.8f, 11.5f, 3.8f, 20.5f); line(20.2f, 11.5f, 20.2f, 20.5f)
             }
             Glyph.Routines -> listOf(6f, 12f, 18f).forEach { y -> drawCircle(tint, 1.4f * u, Offset(4.5f * u, y * u)); line(9f, y, 20f, y) }
             // a hex nut
@@ -586,6 +587,8 @@ fun <T> Dropdown(
     modifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String = "Choose",
+    /** What the choice is for, read out by a screen reader when there's no [label] shown above the key. */
+    name: String? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     val current = sections.flatMap { it.options }.firstOrNull { it.first == selected }?.second
@@ -595,7 +598,7 @@ fun <T> Dropdown(
             KeyCap(
                 { open = true }, Modifier.fillMaxWidth().semantics {
                     stateDescription = current ?: placeholder
-                    contentDescription = "${label ?: "Choice"}: ${current ?: placeholder}. Opens a list."
+                    contentDescription = "${label ?: name ?: "Choice"}: ${current ?: placeholder}. Opens a list."
                 },
                 contentAlignment = Alignment.CenterStart,
             ) {

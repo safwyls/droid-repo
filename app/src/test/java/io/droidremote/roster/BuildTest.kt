@@ -38,6 +38,39 @@ class BuildTest {
         assertFalse(Accessory.JETS in b.withLine(DroidLine.BB).accessories)
     }
 
+    @Test fun piecesOfAnAccessoryCanDifferAndColoursCanBeMixed() {
+        val b = DroidBuild().toggle(Accessory.DETAIL)
+        assertEquals("red", b.pieceColor(Accessory.DETAIL, 1))
+        assertFalse(b.mixed(Accessory.DETAIL))
+        val two = b.withPieceColor(Accessory.DETAIL, 2, "blue")
+        assertEquals("red", two.pieceColor(Accessory.DETAIL, 1))
+        assertEquals("blue", two.pieceColor(Accessory.DETAIL, 2))
+        assertTrue(two.mixed(Accessory.DETAIL))
+        // survives a save, and a change of line
+        assertEquals(two, BuildCodec.decode(BuildCodec.encode(two)))
+        assertEquals("blue", two.withLine(DroidLine.C).pieceColor(Accessory.DETAIL, 2))
+        // one colour for the lot wipes the differences, and leaves other accessories' pieces alone
+        val panels = two.toggle(Accessory.PANELS).withPieceColor(Accessory.PANELS, 5, "gold")
+        val flat = panels.withAccent(Accessory.DETAIL, "black")
+        assertFalse(flat.mixed(Accessory.DETAIL))
+        assertEquals("gold", flat.pieceColor(Accessory.PANELS, 5))
+
+        // a hand-mixed colour is its own id, anywhere a colour goes
+        val teal = PartColors.custom(0x12AB9F)
+        assertEquals("#12AB9F", teal)
+        assertTrue(PartColors.known(teal) && PartColors.custom(teal))
+        assertFalse(PartColors.custom("#12ab9f") || PartColors.custom("#12AB9") || PartColors.known("plaid"))
+        assertEquals(0xFF12AB9F, PartColors[teal].argb)
+        assertEquals("Custom and white", Paint(teal, "white").words)
+        val painted = flat.copy(dome = Paint(teal, "white")).withAccent(Accessory.DETAIL, teal).withPieceColor(Accessory.DETAIL, 1, teal)
+        assertEquals(teal, painted.accent(Accessory.DETAIL))
+        assertNull(PartsCatalog.fitted(painted, Slot.DOME))
+        assertEquals(painted, BuildCodec.decode(BuildCodec.encode(painted)))
+        // junk in a saved sheet is dropped: unknown pieces, unknown colours
+        val o = BuildCodec.encode(painted).put("pieces", org.json.JSONObject("""{"detail-1":"plaid","detail-9":"red","panels-5":"gold"}"""))
+        assertEquals(mapOf("panels-5" to "gold"), BuildCodec.decode(o)!!.pieceColors)
+    }
+
     @Test fun catalogPartsAreUniqueAndUseKnownColours() {
         assertEquals(PartsCatalog.ALL.size, PartsCatalog.ALL.map { it.id }.toSet().size)
         assertEquals(PartsCatalog.ALL.size, PartsCatalog.ALL.map { it.slot to it.paint to it.dome to it.body to it.legs }.toSet().size)
