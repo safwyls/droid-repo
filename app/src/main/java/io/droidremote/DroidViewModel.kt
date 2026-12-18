@@ -89,6 +89,8 @@ data class Settings(
     val driveStart: Int = 120,
     val domeStart: Int = 110,
     val driveRampMs: Int = 150,
+    /** How long a wheel rests after stopping before the sticks may start it the other way. */
+    val reversePauseMs: Int = 120,
     val domeRampMs: Int = 150,
     /** Fraction of stick travel ignored around centre. */
     val deadzone: Float = 0.08f,
@@ -196,6 +198,8 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
     @Volatile private var routineDome = 0
     private val sent = IntArray(3)          // last sent signed speed per motor (left, right, head)
     private val lastDir = IntArray(3)       // last non-zero sign per motor
+    private var tick = 0L                   // drive loop passes, 40 ms each
+    private val restUntil = LongArray(3)    // the tick a stopped motor may start the other way
 
     private val _routineRunning = MutableStateFlow<String?>(null)
     val routineRunning: StateFlow<String?> = _routineRunning
@@ -623,7 +627,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         prefs.edit {
             putFloat("max_power", s.maxPower); putFloat("dome_power", s.domePower)
             putInt("drive_start", s.driveStart); putInt("dome_start", s.domeStart)
-            putInt("ramp", s.driveRampMs); putInt("dome_ramp", s.domeRampMs)
+            putInt("ramp", s.driveRampMs); putInt("dome_ramp", s.domeRampMs); putInt("reverse_pause", s.reversePauseMs)
             putFloat("deadzone", s.deadzone); putFloat("expo", s.expo); putString("mix", s.mix.name)
             putFloat("turn_power", s.turnPower); putFloat("arc_turn", s.arcTurn); putBoolean("digital_drive", s.digitalDrive)
             putBoolean("chirp", s.chirpOnConnect); putBoolean("log_writes", s.logWrites)
@@ -643,6 +647,7 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
         driveStart = prefs.getInt("drive_start", 120),
         domeStart = prefs.getInt("dome_start", 110),
         driveRampMs = prefs.getInt("ramp", 150),
+        reversePauseMs = prefs.getInt("reverse_pause", 120),
         domeRampMs = prefs.getInt("dome_ramp", prefs.getInt("ramp", 150)),
         deadzone = prefs.getFloat("deadzone", 0.08f),
         turnPower = prefs.getFloat("turn_power", DriveMix.TURN),
@@ -858,22 +863,31 @@ class DroidViewModel(app: Application, hardware: Hardware) : AndroidViewModel(ap
             if (isParked()) { targets[0] = 0; targets[1] = 0 }
             if (s.swapWheels) { val t = targets[0]; targets[0] = targets[1]; targets[1] = t }
             if (s.invertDome) targets[2] = -targets[2]
+            tick++
+            // Driven by hand, a wheel thrown from one direction straight into the other grinds: it is still
+            // rolling when the motor pushes back. So it rests a moment at stop first. Routines and calibration
+            // keep their own timing.
+            val rest = if (cal == null && _routineRunning.value == null) (s.reversePauseMs.coerceIn(0, 1000) + 39) / 40 else 0
             for (i in 0..2) {
                 val t = targets[i]
                 val changed = (t == 0 && sent[i] != 0) || (t != 0 && abs(t - sent[i]) >= 8) ||
                     (t != 0 && sign(t.toFloat()) != sign(sent[i].toFloat()))
-                if (changed) applyMotor(i, t, s)
+                if (changed) applyMotor(i, t, s, if (i < 2) rest else 0)
             }
         }
     }
 
-    private suspend fun applyMotor(i: Int, target: Int, s: Settings) {
+    private suspend fun applyMotor(i: Int, target: Int, s: Settings, rest: Int = 0) {
         val prev = sent[i]
         // A zero only stops a motor running in the direction it was sent with (pyDroidDepot, real R2),
         // so stop the old direction explicitly before reversing or stopping.
         if (prev != 0 && (target == 0 || sign(target.toFloat()) != sign(prev.toFloat()))) {
             sendMotorRaw(i, if (prev > 0) 1 else -1, 0, 0, s)
+            sent[i] = 0
+            restUntil[i] = tick + rest
         }
+        // still resting from the other direction: the loop comes back to it on a later tick
+        if (target != 0 && rest > 0 && tick < restUntil[i] && lastDir[i] != (if (target > 0) 1 else -1)) return
         if (target != 0) {
             sendMotorRaw(i, if (target > 0) 1 else -1, abs(target), if (i == 2) s.domeRampMs else s.driveRampMs, s)
             lastDir[i] = if (target > 0) 1 else -1

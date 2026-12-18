@@ -137,6 +137,39 @@ object RoutineParser {
     }
 }
 
+/** What a new routine opens with: a short script that runs as it is and shows most of the commands. */
+val STARTER_ROUTINE = """
+    # A starter routine: change it, test it, save it.
+    # One step per line. Text after a # is a note.
+    # Speeds are 0 to 255, times in milliseconds.
+
+    volume 20            # 0 to 31
+    sound 1              # bank 1, the droid picks the track
+    dome left 140 500    # left or right, speed, time
+    dome right 140 1000
+    dome center
+
+    leds manual all      # take over the dome lights
+    loop 3               # repeat down to end
+      led off all
+      wait 150
+      led on all
+      wait 150
+    end
+    leds auto            # hand the lights back
+
+    forward 130 600      # speed, time
+    wait 300
+    back 130 600
+    spin left 150 400    # turn on the spot
+    spin right 150 400
+    drive 180 120 800    # left wheel, right wheel, time
+    stop                 # stop every motor
+
+    sound 2 1            # bank 2, track 1
+    # script 3           # a built-in reaction: remove the first # to run it
+""".trimIndent() + "\n"
+
 val PRESET_ROUTINES = linkedMapOf(
     "Look around" to """
         # scan the room with the dome

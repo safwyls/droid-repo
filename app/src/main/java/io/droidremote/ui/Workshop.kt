@@ -92,6 +92,11 @@ internal fun SticksScreen(vm: DroidViewModel) {
             "Drive ramp", s.driveRampMs.toFloat(), 0f..1000f, "${s.driveRampMs} ms",
             hint = "How long the wheels take to reach a new speed. Longer is smoother, shorter is snappier.",
         ) { v -> vm.updateSettings { it.copy(driveRampMs = v.roundToInt()) } }
+        Gauge(
+            "Reverse pause", s.reversePauseMs.toFloat(), 0f..500f, "${s.reversePauseMs} ms",
+            hint = "How long a wheel rests at stop before the sticks start it the other way. Raise it if the motors grind " +
+                "when you flick from forward to back.",
+        ) { v -> vm.updateSettings { it.copy(reversePauseMs = v.roundToInt()) } }
         Gauge("Dome ramp", s.domeRampMs.toFloat(), 0f..1000f, "${s.domeRampMs} ms") { v ->
             vm.updateSettings { it.copy(domeRampMs = v.roundToInt()) }
         }

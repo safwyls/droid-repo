@@ -354,7 +354,7 @@ object DriveMix {
     const val STRAIGHT = 0.15f
     /** How far the stick has to go before a button counts as pressed. */
     const val DIGITAL_THRESHOLD = 0.35f
-    const val TURN = 0.45f
+    const val TURN = 0.4f
     /** How much of its speed the inside wheel gives up with the steering hard over. */
     const val ARC = 0.7f
 
