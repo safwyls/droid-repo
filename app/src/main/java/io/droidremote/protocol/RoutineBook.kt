@@ -97,6 +97,6 @@ data class RoutineDraft(val name: String, val text: String, val source: String? 
             else RoutineDraft(r.name, r.text, r.name)
         }
 
-        fun new(book: RoutineBook) = RoutineDraft(book.freeName("My routine"), "# your routine\n", null)
+        fun new(book: RoutineBook) = RoutineDraft(book.freeName("My routine"), STARTER_ROUTINE, null)
     }
 }

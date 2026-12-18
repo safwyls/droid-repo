@@ -413,6 +413,39 @@ class DriveTest : VmHarness() {
         assertTrue(left.last().let { !it.second && it.third > 0 })
     }
 
+    @Test fun aQuickReversePausesAtStop() {
+        make(); connected()
+        vm.setArcade(0f, 1f); advance(200); link.sent.clear()
+        vm.setArcade(0f, -1f); advance(80)
+        // stopped at once, and not yet thrown the other way
+        val soon = link.motors().filter { it.first == Motor.LEFT.id }
+        assertEquals(listOf(Triple(Motor.LEFT.id, true, 0)), soon)
+        advance(120)
+        assertTrue(link.motors().last { it.first == Motor.LEFT.id }.let { !it.second && it.third > 0 })
+        // going back to the way it was rolling doesn't wait
+        vm.setArcade(0f, 0f); advance(40); link.sent.clear()
+        vm.setArcade(0f, -1f); advance(80)
+        assertTrue(link.motors().any { it.first == Motor.LEFT.id && !it.second && it.third > 0 })
+        // with the pause at zero it reverses in one pass, and the setting is kept
+        vm.updateSettings { it.copy(reversePauseMs = 0) }
+        link.sent.clear()
+        vm.setArcade(0f, 1f); advance(40)
+        assertTrue(link.motors().any { it.first == Motor.LEFT.id && it.second && it.third > 0 })
+        assertEquals(0, make(null).settings.value.reversePauseMs)
+    }
+
+    @Test fun aNewRoutineStartsWithAScriptThatRuns() {
+        make()
+        vm.newRoutine()
+        val parsed = io.droidremote.protocol.RoutineParser.parse(vm.draft.value.text)
+        assertTrue(parsed.errors.toString(), parsed.ok)
+        // it shows the commands rather than a blank page
+        for (word in listOf("volume", "sound", "dome left", "dome center", "leds manual", "led on", "loop", "end", "forward", "back", "spin", "drive", "wait", "stop", "script")) {
+            assertTrue(word, vm.draft.value.text.contains(word))
+        }
+        assertTrue(parsed.steps.size > 12)
+    }
+
     @Test fun holdingStillSendsNothingMore() {
         make(); connected()
         vm.setArcade(0f, 1f); advance(200)

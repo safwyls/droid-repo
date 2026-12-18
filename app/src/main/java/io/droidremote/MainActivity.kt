@@ -20,6 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.droidremote.ui.App
 import io.droidremote.ui.DroidRemoteTheme
 import kotlin.math.abs
@@ -41,6 +44,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        hideSystemBars()
         setContent {
             var granted by remember { mutableStateOf(hasPermissions()) }
             val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -51,6 +55,23 @@ class MainActivity : ComponentActivity() {
                 App(vm, granted) { launcher.launch(PERMISSIONS) }
             }
         }
+    }
+
+    /**
+     * Full screen: the status and navigation bars stay hidden, so a thumb on a stick near the edge can't hit
+     * Home. A swipe in from the edge shows them for a moment.
+     */
+    private fun hideSystemBars() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // a dialog or the permission prompt can bring the bars back; hide them again on return
+        if (hasFocus) hideSystemBars()
     }
 
     private fun hasPermissions() = PERMISSIONS.all {
